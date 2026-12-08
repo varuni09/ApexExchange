@@ -1,0 +1,112 @@
+// Throughput benchmarks for OrderBook using Google Benchmark.
+//
+// Each benchmark pre-generates its input OUTSIDE the timed region, so we
+// measure the order book, not the random number generator.
+
+#include "apex/orderbook/order_book.hpp"
+#include "differential/random_operations.hpp"
+
+#include <benchmark/benchmark.h>
+
+#include <cstdint>
+#include <vector>
+
+namespace {
+
+using apex::Order;
+using apex::OrderBook;
+using apex::OrderType;
+using apex::Side;
+using apex::testing::Operation;
+using apex::testing::RandomOperations;
+
+std::vector<Operation> make_operations(std::uint64_t seed, std::size_t count) {
+    RandomOperations generator(seed);
+    std::vector<Operation> ops;
+    ops.reserve(count);
+    for (std::size_t i = 0; i < count; ++i) {
+        ops.push_back(generator.next());
+    }
+    return ops;
+}
+
+// Mixed workload: the same random stream used by the differential test
+// (~70% limit, ~10% market, ~20% cancel, a few invalid/duplicate orders,
+// prices within +/-20 ticks of $100.00 so many orders cross and trade).
+void BM_MixedWorkload(benchmark::State& state) {
+    const auto count = static_cast<std::size_t>(state.range(0));
+    const std::vector<Operation> ops = make_operations(42, count);
+
+    for (auto _ : state) {
+        state.PauseTiming();
+        OrderBook book;  // fresh book each iteration; construction not timed
+        state.ResumeTiming();
+
+        for (const Operation& op : ops) {
+            if (op.kind == Operation::Kind::Submit) {
+                auto result = book.submit(op.order);
+                benchmark::DoNotOptimize(result);  // stop the compiler deleting the work
+            } else {
+                bool cancelled = book.cancel(op.cancel_id);
+                benchmark::DoNotOptimize(cancelled);
+            }
+        }
+    }
+    state.SetItemsProcessed(static_cast<std::int64_t>(state.iterations() * count));
+}
+BENCHMARK(BM_MixedWorkload)->Arg(100'000)->Unit(benchmark::kMillisecond);
+
+// Insert-only: limit orders that never cross (bids below $100, asks above),
+// so this isolates the cost of resting an order in the book.
+void BM_RestNonCrossing(benchmark::State& state) {
+    const auto count = static_cast<std::size_t>(state.range(0));
+    std::vector<Order> orders;
+    orders.reserve(count);
+    for (std::size_t i = 0; i < count; ++i) {
+        const bool is_buy = i % 2 == 0;
+        const auto level = static_cast<std::int64_t>(i % 50);
+        orders.push_back(Order{
+            i + 1,
+            is_buy ? Side::Buy : Side::Sell,
+            OrderType::Limit,
+            is_buy ? 990'000 - level * 100 : 1'010'000 + level * 100,
+            100,
+        });
+    }
+
+    for (auto _ : state) {
+        state.PauseTiming();
+        OrderBook book;
+        state.ResumeTiming();
+        for (const Order& order : orders) {
+            auto result = book.submit(order);
+            benchmark::DoNotOptimize(result);
+        }
+    }
+    state.SetItemsProcessed(static_cast<std::int64_t>(state.iterations() * count));
+}
+BENCHMARK(BM_RestNonCrossing)->Arg(100'000)->Unit(benchmark::kMillisecond);
+
+// Cancel-only: fill a book with resting orders (not timed), then cancel them all.
+void BM_CancelAll(benchmark::State& state) {
+    const auto count = static_cast<std::size_t>(state.range(0));
+
+    for (auto _ : state) {
+        state.PauseTiming();
+        OrderBook book;
+        for (std::size_t i = 0; i < count; ++i) {
+            const auto level = static_cast<std::int64_t>(i % 50);
+            book.submit(Order{i + 1, Side::Buy, OrderType::Limit, 990'000 - level * 100, 100});
+        }
+        state.ResumeTiming();
+
+        for (std::size_t i = 0; i < count; ++i) {
+            bool cancelled = book.cancel(i + 1);
+            benchmark::DoNotOptimize(cancelled);
+        }
+    }
+    state.SetItemsProcessed(static_cast<std::int64_t>(state.iterations() * count));
+}
+BENCHMARK(BM_CancelAll)->Arg(100'000)->Unit(benchmark::kMillisecond);
+
+}  // namespace

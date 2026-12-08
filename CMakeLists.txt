@@ -20,6 +20,12 @@ add_executable(apex_exchange apps/exchange/main.cpp)
 target_link_libraries(apex_exchange PRIVATE apex_core)
 target_compile_options(apex_exchange PRIVATE ${APEX_WARNINGS})
 
+# Latency measurement tool (per-operation percentiles)
+add_executable(apex_latency_bench apps/latency_bench/main.cpp)
+target_include_directories(apex_latency_bench PRIVATE tests)  # reuses the random generator
+target_link_libraries(apex_latency_bench PRIVATE apex_core)
+target_compile_options(apex_latency_bench PRIVATE ${APEX_WARNINGS})
+
 # ---------------- Tests ----------------
 option(APEX_BUILD_TESTS "Build ApexExchange tests" ON)
 
@@ -46,4 +52,24 @@ if(APEX_BUILD_TESTS)
 
     include(GoogleTest)
     gtest_discover_tests(apex_tests)
+endif()
+
+# ---------------- Benchmarks ----------------
+option(APEX_BUILD_BENCHMARKS "Build ApexExchange benchmarks" ON)
+
+if(APEX_BUILD_BENCHMARKS)
+    include(FetchContent)
+    FetchContent_Declare(
+        googlebenchmark
+        URL https://github.com/google/benchmark/archive/refs/tags/v1.9.1.tar.gz
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    )
+    set(BENCHMARK_ENABLE_TESTING OFF CACHE BOOL "" FORCE)
+    set(BENCHMARK_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+    FetchContent_MakeAvailable(googlebenchmark)
+
+    add_executable(apex_benchmarks benchmarks/matching/order_book_benchmark.cpp)
+    target_include_directories(apex_benchmarks PRIVATE tests)
+    target_link_libraries(apex_benchmarks PRIVATE apex_core benchmark::benchmark_main)
+    target_compile_options(apex_benchmarks PRIVATE ${APEX_WARNINGS})
 endif()
