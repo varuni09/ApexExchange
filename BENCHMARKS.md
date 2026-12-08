@@ -10,41 +10,57 @@ Numbers from different machines or configurations must not be compared directly.
 ### Environment
 | Item | Value |
 |---|---|
-| Date | <YYYY-MM-DD> |
-| Git commit | <output of `git rev-parse --short HEAD`> |
-| CPU | <`lscpu \| grep "Model name"`> |
-| Cores / threads | <`nproc`> |
-| RAM | <`free -h`, total> |
-| OS | <`lsb_release -d`> on WSL2, kernel <`uname -r`> |
-| Compiler | <`g++ --version`, first line> |
+| Date | 2026-12-08 |
+| Git commit | ed154d0 (engine code; benchmark tools added in the next commit) |
+| CPU | 13th Gen Intel Core i5-1334U (Google Benchmark reports 12 logical CPUs @ 2496 MHz) |
+| Caches (as reported) | L1d 48 KiB ×6, L1i 32 KiB ×6, L2 1280 KiB ×6, L3 12 MiB ×1 |
+| RAM | 7.6 GiB visible to WSL2 |
+| OS | Ubuntu 24.04 on WSL2, kernel 6.18.58.1-microsoft-standard-WSL2 |
+| Compiler | g++ 13.3.0 |
 | Build | `-DCMAKE_BUILD_TYPE=Release` (`-O3 -DNDEBUG`) |
-| Power / load | <plugged in? other apps closed?> |
+| Load at start | load average 0.96 / 0.82 / 0.44 |
 
 ### Workload
 Mixed random stream from `tests/differential/random_operations.hpp`, seed 42:
 ~70% limit orders (prices within ±20 ticks of $100.00, qty 1–500), ~10% market
 orders, ~20% cancels, ~3% invalid orders, ~5% reused ids.
 
-### Throughput (Google Benchmark, `./build/apex_benchmarks`, 3 repetitions)
-| Benchmark | Items/sec (median) | Notes |
-|---|---|---|
-| BM_MixedWorkload/100000 | | |
-| BM_RestNonCrossing/100000 | | |
-| BM_CancelAll/100000 | | |
+### Throughput (Google Benchmark, `./build/apex_benchmarks --benchmark_repetitions=3`)
+| Benchmark | Items/sec (median) | Items/sec (mean) | CV | Approx. ns/op (from median) |
+|---|---|---|---|---|
+| BM_MixedWorkload/100000 | 12.06 M | 12.21 M | 2.3% | ~83 |
+| BM_RestNonCrossing/100000 | 6.73 M | 6.68 M | 1.8% | ~149 |
+| BM_CancelAll/100000 | 15.80 M | 16.18 M | 9.7% | ~63 |
 
 ### Latency (`./build/apex_latency_bench 1000000 5 42`)
-Clock overhead: <__> ns (included in every sample).
+Clock overhead: 25 ns (median of two back-to-back `steady_clock::now()` reads),
+included in every sample below. All latencies in nanoseconds.
 
-| Run | ops/sec | p50 | p95 | p99 | p99.9 | max |
+| Run | ops/sec (incl. timing overhead) | p50 | p95 | p99 | p99.9 | max |
 |---|---|---|---|---|---|---|
-| 1 | | | | | | |
-| 2 | | | | | | |
-| 3 | | | | | | |
-| 4 | | | | | | |
-| 5 | | | | | | |
+| 1 | 4,942,270 | 138 | 374 | 560 | 918 | 1,013,703 |
+| 2 | 4,915,760 | 136 | 392 | 595 | 1,066 | 1,266,706 |
+| 3 | 4,992,056 | 133 | 386 | 579 | 969 | 1,302,652 |
+| 4 | 5,287,886 | 128 | 351 | 533 | 913 | 1,136,102 |
+| 5 | 5,248,187 | 128 | 362 | 548 | 951 | 1,212,334 |
+
+Every run produced exactly 656,705 trades (deterministic for the same input).
 
 ### Observations
-<What surprised you? How much did runs vary? Why might max be so much larger than p99.9?>
+- Throughput is stable for the mixed and resting workloads (CV ≈ 2%). The cancel
+  benchmark varies more (CV ≈ 10%); with only 3 repetitions this may be noise.
+- Resting-only is ~1.8× slower per order than the mixed workload, even though it
+  does no matching. In the mixed workload, trades and cancels keep the book small;
+  in the resting-only test the book grows to 100,000 orders, so there are more heap
+  allocations, more cache misses, and `unordered_map` rehashing as it grows.
+- Max latency (~1.0–1.3 ms) is roughly 1,000× the p99.9 (~0.9–1.1 µs). One sample in
+  a million that slow is more likely an external interruption (OS/WSL2 scheduling,
+  page fault, hash-table rehash) than typical engine cost. Not yet investigated.
+- The latency tool reports lower ops/sec (~5M) than Google Benchmark (~12M) because
+  it reads the clock twice per operation and stores every sample.
+- Both Phase 8 aspirational targets (>1M events/sec, p99 < 10 µs) are met on this
+  synthetic workload. This does not yet say anything about real market data, where
+  the book is larger and prices more spread out.
 
 ### Hypotheses for Phase 5 (not yet tested)
 - `submit()` returns a `std::vector<Trade>`, which may heap-allocate on every order that trades.
@@ -55,6 +71,9 @@ Clock overhead: <__> ns (included in every sample).
 
 ### Limitations
 - WSL2 runs inside a virtual machine; timer resolution and scheduling noise may differ from native Linux.
-- No CPU pinning or frequency control; turbo boost and background processes add variance.
+- No CPU pinning or frequency control. The i5-1334U mixes performance and efficiency
+  cores, and the OS may move the process between them, adding variance.
 - Per-operation timing adds clock overhead to every latency sample.
-- Single synthetic workload; real market data (Phase 4) may behave differently.
+- Only 3 Google Benchmark repetitions and 5 latency runs.
+- Single synthetic workload with a small, tightly clustered book; real market data
+  (Phase 4) may behave very differently.
