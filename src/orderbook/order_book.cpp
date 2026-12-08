@@ -158,6 +158,18 @@ std::optional<std::int64_t> OrderBook::spread() const {
     return *ask - *bid;
 }
 
+std::vector<Order> OrderBook::snapshot() const {
+    std::vector<Order> orders;
+    orders.reserve(index_.size());
+    for (const auto& [price, level] : bids_) {
+        orders.insert(orders.end(), level.begin(), level.end());
+    }
+    for (const auto& [price, level] : asks_) {
+        orders.insert(orders.end(), level.begin(), level.end());
+    }
+    return orders;
+}
+
 bool OrderBook::check_invariants() const {
     // 1. Never crossed after matching.
     const auto bid = best_bid();

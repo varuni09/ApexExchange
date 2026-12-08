@@ -22,6 +22,8 @@ struct Trade {
     std::int64_t price;       // always the RESTING order's price
     std::uint32_t quantity;
     Side aggressor;           // side of the incoming order that caused the trade
+
+    bool operator==(const Trade&) const = default;
 };
 
 enum class SubmitStatus : std::uint8_t { Accepted, RejectedInvalid, RejectedDuplicateId };
@@ -33,6 +35,8 @@ struct SubmitResult {
     std::uint32_t resting = 0;    // quantity left in the book (limit orders only)
     std::uint32_t cancelled = 0;  // unfilled market-order quantity, discarded
     // Conservation: for accepted orders, filled + resting + cancelled == original quantity.
+
+    bool operator==(const SubmitResult&) const = default;
 };
 
 std::string_view to_string(SubmitStatus status);
@@ -59,6 +63,10 @@ public:
     std::optional<std::int64_t> spread() const;
 
     std::size_t order_count() const { return index_.size(); }
+
+    // Every resting order in priority order: bids best-first, then asks best-first.
+    // Used to compare this book with the reference engine.
+    std::vector<Order> snapshot() const;
 
     // Verifies the book's internal rules. Returns true if everything is consistent:
     // not crossed, no empty levels, every resting quantity > 0, prices match their level,
