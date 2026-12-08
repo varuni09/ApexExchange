@@ -7,7 +7,10 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(APEX_WARNINGS -Wall -Wextra -Wpedantic -Werror)
 
 # Core library: shared by the exchange, and later by replay tools and tests.
-add_library(apex_core src/core/order.cpp)
+add_library(apex_core
+    src/core/order.cpp
+    src/orderbook/order_book.cpp
+)
 target_include_directories(apex_core PUBLIC include)
 target_compile_options(apex_core PRIVATE ${APEX_WARNINGS})
 

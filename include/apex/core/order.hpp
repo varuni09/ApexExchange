@@ -22,7 +22,10 @@ std::string_view to_string(Side side);
 // Valid = real id (0 is reserved), positive price, positive quantity.
 bool is_valid(const Order& order);
 
-// Writes e.g. "#1 BUY 100 @ $100.3000" using only integer arithmetic.
+// Writes a tick price as dollars, e.g. 1003000 -> "$100.3000". Integer math only.
+void print_price(std::ostream& out, std::int64_t price);
+
+// Writes e.g. "#1 BUY 100 @ $100.3000".
 void print_order(std::ostream& out, const Order& order);
 
 }  // namespace apex
