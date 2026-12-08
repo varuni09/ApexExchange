@@ -1,6 +1,6 @@
 # ApexExchange
 
-[![CI](https://github.com/varuni09/ApexExchange/actions/workflows/ci.yml/badge.svg)](https://github.com/varuni09/ApexExchange/actions/workflows/ci.yml)
+[![CI](https://github.com/GITHUB_USERNAME/ApexExchange/actions/workflows/ci.yml/badge.svg)](https://github.com/GITHUB_USERNAME/ApexExchange/actions/workflows/ci.yml)
 
 **High-performance electronic exchange simulator, market replay and low-latency research platform, written in C++20.**
 
@@ -79,7 +79,7 @@ Requirements: Linux (or WSL2), CMake ≥ 3.20, a C++20 compiler (GCC 13 or Clang
 GoogleTest and Google Benchmark are downloaded automatically by CMake.
 
 ```bash
-git clone https://github.com/varuni09/ApexExchange.git
+git clone https://github.com/GITHUB_USERNAME/ApexExchange.git
 cd ApexExchange
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j

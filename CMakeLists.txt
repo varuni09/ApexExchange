@@ -11,6 +11,8 @@ add_library(apex_core
     src/core/order.cpp
     src/orderbook/order_book.cpp
     src/matching/reference_engine.cpp
+    src/marketdata/itch.cpp
+    src/marketdata/frame_reader.cpp
 )
 target_include_directories(apex_core PUBLIC include)
 target_compile_options(apex_core PRIVATE ${APEX_WARNINGS})
@@ -25,6 +27,11 @@ add_executable(apex_latency_bench apps/latency_bench/main.cpp)
 target_include_directories(apex_latency_bench PRIVATE tests)  # reuses the random generator
 target_link_libraries(apex_latency_bench PRIVATE apex_core)
 target_compile_options(apex_latency_bench PRIVATE ${APEX_WARNINGS})
+
+# ITCH file statistics tool
+add_executable(apex_itch_stats apps/itch_stats/main.cpp)
+target_link_libraries(apex_itch_stats PRIVATE apex_core)
+target_compile_options(apex_itch_stats PRIVATE ${APEX_WARNINGS})
 
 # ---------------- Tests ----------------
 option(APEX_BUILD_TESTS "Build ApexExchange tests" ON)
@@ -45,6 +52,9 @@ if(APEX_BUILD_TESTS)
         tests/unit/order_test.cpp
         tests/unit/order_book_test.cpp
         tests/differential/differential_test.cpp
+        tests/unit/itch_parser_test.cpp
+        tests/unit/frame_reader_test.cpp
+        tests/fuzz/itch_random_bytes_test.cpp
     )
     target_include_directories(apex_tests PRIVATE tests)
     target_link_libraries(apex_tests PRIVATE apex_core GTest::gtest_main)

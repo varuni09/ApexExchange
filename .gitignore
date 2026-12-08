@@ -1,2 +1,8 @@
+# Build output
 build/
 *.o
+
+# Market data: large files, never committed (see datasets/README.md)
+datasets/raw/
+*.gz
+*.NASDAQ_ITCH50
