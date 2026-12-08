@@ -11,18 +11,47 @@
 #include <optional>
 #include <string_view>
 #include <unordered_map>
+#include <vector>
 
 namespace apex {
 
-enum class AddResult : std::uint8_t { Accepted, Invalid, DuplicateId };
+// One execution between an incoming (aggressor) order and a resting order.
+struct Trade {
+    std::uint64_t buy_order_id;
+    std::uint64_t sell_order_id;
+    std::int64_t price;       // always the RESTING order's price
+    std::uint32_t quantity;
+    Side aggressor;           // side of the incoming order that caused the trade
+};
 
-std::string_view to_string(AddResult result);
+enum class SubmitStatus : std::uint8_t { Accepted, RejectedInvalid, RejectedDuplicateId };
 
-// Phase 1 order book: stores resting orders only. There is NO matching yet,
-// so the book can become "crossed" (best bid >= best ask). Matching is Phase 2.
+struct SubmitResult {
+    SubmitStatus status = SubmitStatus::Accepted;
+    std::vector<Trade> trades;
+    std::uint32_t filled = 0;     // total quantity traded
+    std::uint32_t resting = 0;    // quantity left in the book (limit orders only)
+    std::uint32_t cancelled = 0;  // unfilled market-order quantity, discarded
+    // Conservation: for accepted orders, filled + resting + cancelled == original quantity.
+};
+
+std::string_view to_string(SubmitStatus status);
+void print_trade(std::ostream& out, const Trade& trade);
+
+// Single-instrument limit order book with price-time-priority matching.
+//
+// Matching rules:
+//  - An incoming order trades against the best opposite price first,
+//    and against the oldest order at that price first (FIFO).
+//  - A buy limit trades while best ask <= its price; a sell limit while best bid >= its price.
+//  - Market orders trade at any price; their unfilled remainder is cancelled, never rested.
+//  - Trades happen at the resting order's price.
+//  - Duplicate-id check covers ACTIVE orders only. Session-wide uniqueness is the
+//    gateway's job (a later phase).
+//  - No self-trade prevention yet.
 class OrderBook {
 public:
-    AddResult add(const Order& order);
+    SubmitResult submit(const Order& order);
     bool cancel(std::uint64_t order_id);
 
     std::optional<std::int64_t> best_bid() const;
@@ -31,23 +60,27 @@ public:
 
     std::size_t order_count() const { return index_.size(); }
 
-    // Shows up to max_levels price levels on each side.
+    // Verifies the book's internal rules. Returns true if everything is consistent:
+    // not crossed, no empty levels, every resting quantity > 0, prices match their level,
+    // and the id index agrees exactly with the orders stored in the levels.
+    bool check_invariants() const;
+
     void print(std::ostream& out, std::size_t max_levels = 5) const;
 
 private:
-    // All orders at one price, oldest at the front (FIFO = time priority).
-    using Level = std::list<Order>;
+    using Level = std::list<Order>;  // oldest order at the front
 
     std::map<std::int64_t, Level, std::greater<>> bids_;  // highest price first
     std::map<std::int64_t, Level> asks_;                  // lowest price first
 
-    // Where an order lives, so cancel() can find it without searching.
     struct Location {
         Side side;
         std::int64_t price;
         Level::iterator position;
     };
     std::unordered_map<std::uint64_t, Location> index_;
+
+    void rest(const Order& order);  // insert into the book without matching
 };
 
 }  // namespace apex
