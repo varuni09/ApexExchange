@@ -13,6 +13,9 @@ add_library(apex_core
     src/matching/reference_engine.cpp
     src/marketdata/itch.cpp
     src/marketdata/frame_reader.cpp
+    src/replay/replay_order_book.cpp
+    src/replay/replay_engine.cpp
+    src/analytics/market_snapshot.cpp
 )
 target_include_directories(apex_core PUBLIC include)
 target_compile_options(apex_core PRIVATE ${APEX_WARNINGS})
@@ -30,6 +33,10 @@ target_compile_options(apex_latency_bench PRIVATE ${APEX_WARNINGS})
 
 # ITCH file statistics tool
 add_executable(apex_itch_stats apps/itch_stats/main.cpp)
+add_executable(apex_market_replay apps/market_replay/main.cpp)
+target_link_libraries(apex_market_replay PRIVATE apex_core)
+target_compile_options(apex_market_replay PRIVATE ${APEX_WARNINGS})
+
 target_link_libraries(apex_itch_stats PRIVATE apex_core)
 target_compile_options(apex_itch_stats PRIVATE ${APEX_WARNINGS})
 
@@ -54,6 +61,9 @@ if(APEX_BUILD_TESTS)
         tests/differential/differential_test.cpp
         tests/unit/itch_parser_test.cpp
         tests/unit/frame_reader_test.cpp
+        tests/unit/replay_order_book_test.cpp
+        tests/unit/replay_engine_test.cpp
+        tests/unit/market_snapshot_test.cpp
         tests/fuzz/itch_random_bytes_test.cpp
     )
     target_include_directories(apex_tests PRIVATE tests)

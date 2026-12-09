@@ -16,7 +16,10 @@ struct Order {
     std::int64_t price;      // in ticks: 1 tick = $0.0001. Must be 0 for market orders.
     std::uint32_t quantity;  // number of shares
 
-    bool operator==(const Order&) const = default;  // compares every field
+    bool operator==(const Order& other) const {
+        return id == other.id && side == other.side && type == other.type &&
+               price == other.price && quantity == other.quantity;
+    }
 };
 
 inline constexpr std::int64_t kTicksPerDollar = 10'000;
