@@ -16,6 +16,7 @@ add_library(apex_core
     src/replay/replay_order_book.cpp
     src/replay/replay_engine.cpp
     src/analytics/market_snapshot.cpp
+    src/analytics/snapshot_csv.cpp
 )
 target_include_directories(apex_core PUBLIC include)
 target_compile_options(apex_core PRIVATE ${APEX_WARNINGS})
@@ -64,6 +65,7 @@ if(APEX_BUILD_TESTS)
         tests/unit/replay_order_book_test.cpp
         tests/unit/replay_engine_test.cpp
         tests/unit/market_snapshot_test.cpp
+        tests/unit/snapshot_csv_test.cpp
         tests/fuzz/itch_random_bytes_test.cpp
     )
     target_include_directories(apex_tests PRIVATE tests)

@@ -6,3 +6,7 @@ build/
 datasets/raw/
 *.gz
 *.NASDAQ_ITCH50
+
+# Generated market snapshots
+snapshots.csv
+snapshots_full_day.csv
