@@ -125,3 +125,20 @@ Free-list vs malloc: run time -25.0%, throughput +33.6%.
 | free-list | 59.5 | 155.5 | 260.5 | 1,046 | 10,832,993 |
 
 p50 -16%, p95 -17.5%, p99 -13%, p99.9 +89.5% (cause untested).
+
+---
+
+## Experiment 006b — free-list pool with chunk page pre-touch
+
+Environment: as Baseline 1. Date: 2026-12-10. Load average at start: 0.18.
+Details: `docs/experiments/006b-chunk-pretouch.md`. Raw output: `docs/benchmarks/raw/`.
+
+### Latency tool (15 runs per variant, medians, ns) and page faults per run
+| Variant | p50 | p95 | p99 | p99.9 | ops/s | faults/run |
+|---|---|---|---|---|---|---|
+| malloc | 73 | 196 | 311 | 575 | 9,543,561 | 0 |
+| free-list | 61 | 166 | 285 | 1,122 | 10,388,973 | 3,936 |
+| free-list, pre-touched | 61 | 161 | 265 | 516 | 10,502,764 | 3,936 |
+
+### Google Benchmark (10 interleaved repetitions)
+malloc 4.75 ms, pmr 6.18 ms, free-list 3.63 ms, free-list pre-touched 3.63 ms (-23.6% vs malloc).

@@ -1,3 +1,4 @@
 
 - 2026-12-10: Experiment 005 (std::pmr pool) finished. Pooled is ~28% slower than malloc. Next: diagnose, then Experiment 006.
 - 2026-12-10: Experiment 006 (free-list pool) measured: -25% run time vs malloc, p50 -16%, but p99.9 +90%. Next: 006b (chunk page pre-touch) to test the tail.
+- 2026-12-10: Experiment 006b done. The p99.9 regression was page faults (3,936 per run vs 0 for malloc); pre-touching chunk pages fixes it. Candidate next: 007 (pre-size and pre-touch the pool before the first order).

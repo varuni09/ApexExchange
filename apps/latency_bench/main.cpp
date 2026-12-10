@@ -1,6 +1,6 @@
 // Per-operation latency measurement for OrderBook.
 //
-// Usage: apex_latency_bench [operations=1000000] [runs=5] [seed=42] [index_capacity=0] [reuse_trade_buffer=0] [node_mode=0]  (0 = malloc, 1 = std::pmr pool, 2 = free-list pool)
+// Usage: apex_latency_bench [operations=1000000] [runs=5] [seed=42] [index_capacity=0] [reuse_trade_buffer=0] [node_mode=0]  (0 = malloc, 1 = std::pmr pool, 2 = free-list pool, 3 = free-list pool with page pre-touch)
 //
 // Method:
 //  1. Pre-generate the whole operation stream (not timed).
@@ -26,15 +26,25 @@
 #include <string>
 #include <vector>
 
+#include <sys/resource.h>
+
 namespace {
 
 using Clock = std::chrono::steady_clock;
 using apex::testing::Operation;
 
+// Minor page faults of this process so far (pages touched for the first time).
+std::uint64_t minor_faults_now() {
+    rusage usage{};
+    getrusage(RUSAGE_SELF, &usage);
+    return static_cast<std::uint64_t>(usage.ru_minflt);
+}
+
 struct RunResult {
     std::vector<std::int64_t> latencies_ns;  // one per operation, sorted
     double total_seconds = 0.0;
     std::uint64_t trades = 0;
+    std::uint64_t minor_faults = 0;  // page faults during the timed loop
 };
 
 template <class Book>
@@ -44,6 +54,7 @@ RunResult run_once(const std::vector<Operation>& ops, std::size_t capacity, bool
     RunResult result;
     result.latencies_ns.reserve(ops.size());
 
+    const std::uint64_t faults_before = minor_faults_now();
     const auto run_start = Clock::now();
     for (const Operation& op : ops) {
         const auto start = Clock::now();
@@ -63,6 +74,7 @@ RunResult run_once(const std::vector<Operation>& ops, std::size_t capacity, bool
             std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count());
     }
     result.total_seconds = std::chrono::duration<double>(Clock::now() - run_start).count();
+    result.minor_faults = minor_faults_now() - faults_before;
 
     std::sort(result.latencies_ns.begin(), result.latencies_ns.end());
     return result;
@@ -107,7 +119,7 @@ int main(int argc, char** argv) {
     const bool reuse_buffer = argc > 5 && std::strtoull(argv[5], nullptr, 10) != 0;
     const std::uint64_t node_mode = argc > 6 ? std::strtoull(argv[6], nullptr, 10) : 0;
 
-    if (operations == 0 || runs <= 0 || node_mode > 2) {
+    if (operations == 0 || runs <= 0 || node_mode > 3) {
         std::cerr << "usage: apex_latency_bench [operations>0] [runs>0] [seed]\n";
         return 1;
     }
@@ -125,7 +137,8 @@ int main(int argc, char** argv) {
               << "  Workload:   mixed random stream (see random_operations.hpp), seed " << seed << '\n'
               << "  Index capacity hint: " << capacity << '\n'
               << "  Trade buffer:        " << (reuse_buffer ? "reused by caller" : "fresh vector per order") << '\n'
-              << "  Node allocation:     " << (node_mode == 2 ? "free-list pool (non-virtual)"
+              << "  Node allocation:     " << (node_mode == 3 ? "free-list pool, chunk pages pre-touched"
+                                                  : node_mode == 2 ? "free-list pool (non-virtual)"
                                                   : node_mode == 1 ? "pooled (std::pmr pool)"
                                                                    : "standard (malloc)") << '\n'
               << "  Operations: " << operations << " per run, " << runs << " measured runs + 1 warm-up\n"
@@ -136,6 +149,7 @@ int main(int argc, char** argv) {
         switch (node_mode) {
             case 1:  return run_once<apex::PooledOrderBook>(ops, capacity, reuse_buffer);
             case 2:  return run_once<apex::FreeListOrderBook>(ops, capacity, reuse_buffer);
+            case 3:  return run_once<apex::FreeListTouchedOrderBook>(ops, capacity, reuse_buffer);
             default: return run_once<apex::OrderBook>(ops, capacity, reuse_buffer);
         }
     };
@@ -156,7 +170,7 @@ int main(int argc, char** argv) {
                   << std::setw(9) << percentile(result.latencies_ns, 99)
                   << std::setw(10) << percentile(result.latencies_ns, 99.9)
                   << std::setw(11) << result.latencies_ns.back()
-                  << "   trades=" << result.trades << '\n';
+                  << "   trades=" << result.trades << "   minflt=" << result.minor_faults << '\n';
     }
 
     std::cout << "\nNote: ops/sec here includes per-operation timing overhead, so it is lower\n"

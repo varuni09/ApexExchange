@@ -1,0 +1,117 @@
+ApexExchange latency benchmark
+  CPU:        13th Gen Intel(R) Core(TM) i5-1334U
+  Compiler:   13.3.0
+  Workload:   mixed random stream (see random_operations.hpp), seed 42
+  Index capacity hint: 100000
+  Trade buffer:        reused by caller
+  Node allocation:     standard (malloc)
+  Operations: 1000000 per run, 5 measured runs + 1 warm-up
+  Clock overhead (median of 2 back-to-back reads): 15 ns  <- included in every sample below
+
+run          ops/sec      p50      p95      p99     p99.9        max   (latencies in ns)
+1            9543952       73      193      305       578     149108   trades=656705
+2            9565948       74      194      311       564     220989   trades=656705
+3            8113908       75      302      528       916     177491   trades=656705
+4            9020159       73      223      382       694     128829   trades=656705
+5            8450370       75      261      443       731     148379   trades=656705
+
+Note: ops/sec here includes per-operation timing overhead, so it is lower
+than the Google Benchmark throughput figure. Report both, labelled.
+ApexExchange latency benchmark
+  CPU:        13th Gen Intel(R) Core(TM) i5-1334U
+  Compiler:   13.3.0
+  Workload:   mixed random stream (see random_operations.hpp), seed 42
+  Index capacity hint: 100000
+  Trade buffer:        reused by caller
+  Node allocation:     free-list pool (non-virtual)
+  Operations: 1000000 per run, 5 measured runs + 1 warm-up
+  Clock overhead (median of 2 back-to-back reads): 15 ns  <- included in every sample below
+
+run          ops/sec      p50      p95      p99     p99.9        max   (latencies in ns)
+1            8644407       63      261      479      1160      94263   trades=656705
+2            7931900       66      313      528      1176     149688   trades=656705
+3            8745388       63      258      465      1199      92802   trades=656705
+4            8755195       63      253      463      1202     185180   trades=656705
+5            8799621       63      259      475      1211     113485   trades=656705
+
+Note: ops/sec here includes per-operation timing overhead, so it is lower
+than the Google Benchmark throughput figure. Report both, labelled.
+usage: apex_latency_bench [operations>0] [runs>0] [seed]
+ApexExchange latency benchmark
+  CPU:        13th Gen Intel(R) Core(TM) i5-1334U
+  Compiler:   13.3.0
+  Workload:   mixed random stream (see random_operations.hpp), seed 42
+  Index capacity hint: 100000
+  Trade buffer:        reused by caller
+  Node allocation:     standard (malloc)
+  Operations: 1000000 per run, 5 measured runs + 1 warm-up
+  Clock overhead (median of 2 back-to-back reads): 15 ns  <- included in every sample below
+
+run          ops/sec      p50      p95      p99     p99.9        max   (latencies in ns)
+1            9412245       74      199      328       584     114903   trades=656705
+2            9053494       74      211      367       673     602050   trades=656705
+3            9709896       72      191      301       556      65769   trades=656705
+4            8714974       74      237      411       724     264502   trades=656705
+5            9698050       72      193      314       566     130549   trades=656705
+
+Note: ops/sec here includes per-operation timing overhead, so it is lower
+than the Google Benchmark throughput figure. Report both, labelled.
+ApexExchange latency benchmark
+  CPU:        13th Gen Intel(R) Core(TM) i5-1334U
+  Compiler:   13.3.0
+  Workload:   mixed random stream (see random_operations.hpp), seed 42
+  Index capacity hint: 100000
+  Trade buffer:        reused by caller
+  Node allocation:     free-list pool (non-virtual)
+  Operations: 1000000 per run, 5 measured runs + 1 warm-up
+  Clock overhead (median of 2 back-to-back reads): 15 ns  <- included in every sample below
+
+run          ops/sec      p50      p95      p99     p99.9        max   (latencies in ns)
+1           10763571       60      156      260      1045      76588   trades=656705
+2           10651282       60      162      285      1052      93472   trades=656705
+3           10556119       61      160      266      1079     175139   trades=656705
+4           10576325       60      165      282      1075      94858   trades=656705
+5           10529664       62      158      262      1085     214164   trades=656705
+
+Note: ops/sec here includes per-operation timing overhead, so it is lower
+than the Google Benchmark throughput figure. Report both, labelled.
+usage: apex_latency_bench [operations>0] [runs>0] [seed]
+ApexExchange latency benchmark
+  CPU:        13th Gen Intel(R) Core(TM) i5-1334U
+  Compiler:   13.3.0
+  Workload:   mixed random stream (see random_operations.hpp), seed 42
+  Index capacity hint: 100000
+  Trade buffer:        reused by caller
+  Node allocation:     standard (malloc)
+  Operations: 1000000 per run, 5 measured runs + 1 warm-up
+  Clock overhead (median of 2 back-to-back reads): 15 ns  <- included in every sample below
+
+run          ops/sec      p50      p95      p99     p99.9        max   (latencies in ns)
+1            9816075       74      179      274       507     318477   trades=656705
+2            9530419       74      194      318       573     293378   trades=656705
+3            9694066       73      184      294       547     318587   trades=656705
+4            7512901       78      305      529      1209     379074   trades=656705
+5            7147439       79      336      538       922     723616   trades=656705
+
+Note: ops/sec here includes per-operation timing overhead, so it is lower
+than the Google Benchmark throughput figure. Report both, labelled.
+ApexExchange latency benchmark
+  CPU:        13th Gen Intel(R) Core(TM) i5-1334U
+  Compiler:   13.3.0
+  Workload:   mixed random stream (see random_operations.hpp), seed 42
+  Index capacity hint: 100000
+  Trade buffer:        reused by caller
+  Node allocation:     free-list pool (non-virtual)
+  Operations: 1000000 per run, 5 measured runs + 1 warm-up
+  Clock overhead (median of 2 back-to-back reads): 15 ns  <- included in every sample below
+
+run          ops/sec      p50      p95      p99     p99.9        max   (latencies in ns)
+1            8241132       64      269      507      1229     783613   trades=656705
+2            8431028       64      266      528      1299     448691   trades=656705
+3            9686384       61      192      354      1112     408882   trades=656705
+4            7274660       66      351      641      1467     733540   trades=656705
+5            7755771       65      284      513      1310     698150   trades=656705
+
+Note: ops/sec here includes per-operation timing overhead, so it is lower
+than the Google Benchmark throughput figure. Report both, labelled.
+usage: apex_latency_bench [operations>0] [runs>0] [seed]

@@ -152,5 +152,7 @@ using OrderBook = BasicOrderBook<StdNodes>;
 using PooledOrderBook = BasicOrderBook<PooledNodes>;
 // Same book with a non-virtual free-list node pool (Experiment 006).
 using FreeListOrderBook = BasicOrderBook<FreeListNodes>;
+// Same, but each pool chunk's pages are written when the chunk is allocated (Experiment 006b).
+using FreeListTouchedOrderBook = BasicOrderBook<FreeListTouchedNodes>;
 
 }  // namespace apex

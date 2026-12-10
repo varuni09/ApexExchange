@@ -18,17 +18,19 @@ namespace apex {
 // straight to operator new / operator delete.
 //
 // Not thread-safe. Not copyable or movable (blocks point into its chunks).
-class FreeListResource {
+template <bool PreTouch>
+class BasicFreeListResource {
 public:
     static constexpr std::size_t kGranule = 16;
     static constexpr std::size_t kMaxBlockBytes = 256;
     static constexpr std::size_t kChunkBytes = 256 * 1024;
+    static constexpr std::size_t kPageBytes = 4096;
 
-    FreeListResource() = default;
-    FreeListResource(const FreeListResource&) = delete;
-    FreeListResource& operator=(const FreeListResource&) = delete;
+    BasicFreeListResource() = default;
+    BasicFreeListResource(const BasicFreeListResource&) = delete;
+    BasicFreeListResource& operator=(const BasicFreeListResource&) = delete;
 
-    ~FreeListResource() {
+    ~BasicFreeListResource() {
         while (chunks_ != nullptr) {
             ChunkHeader* next = chunks_->next;
             ::operator delete(static_cast<void*>(chunks_));
@@ -79,6 +81,13 @@ private:
         if (static_cast<std::size_t>(end_ - cursor_) < block_bytes) {
             auto* raw = static_cast<std::byte*>(::operator new(kChunkBytes));
             chunks_ = ::new (static_cast<void*>(raw)) ChunkHeader{chunks_};
+            if constexpr (PreTouch) {
+                // Experiment 006b: write one byte per page now, so the page faults for this chunk
+                // happen together in the operation that allocates the chunk, not one by one later.
+                for (std::size_t offset = sizeof(ChunkHeader); offset < kChunkBytes; offset += kPageBytes) {
+                    *static_cast<volatile std::byte*>(raw + offset) = std::byte{0};
+                }
+            }
             cursor_ = raw + sizeof(ChunkHeader);
             end_ = raw + kChunkBytes;
         }
@@ -93,17 +102,20 @@ private:
     std::byte* end_ = nullptr;
 };
 
+// Resource without page pre-touching (Experiment 006) and with it (Experiment 006b).
+using FreeListResource = BasicFreeListResource<false>;
+
 // Standard-conforming allocator handle that forwards to a FreeListResource. Non-virtual: the
 // containers call it directly, so the compiler can inline the free-list push and pop.
-template <class T>
+template <class T, class Resource = FreeListResource>
 class FreeListAllocator {
 public:
     using value_type = T;
 
-    explicit FreeListAllocator(FreeListResource* resource) noexcept : resource_(resource) {}
+    explicit FreeListAllocator(Resource* resource) noexcept : resource_(resource) {}
 
     template <class U>
-    FreeListAllocator(const FreeListAllocator<U>& other) noexcept : resource_(other.resource()) {}
+    FreeListAllocator(const FreeListAllocator<U, Resource>& other) noexcept : resource_(other.resource()) {}
 
     T* allocate(std::size_t n) {
         return static_cast<T*>(resource_->allocate(n * sizeof(T), alignof(T)));
@@ -113,29 +125,33 @@ public:
         resource_->deallocate(pointer, n * sizeof(T), alignof(T));
     }
 
-    FreeListResource* resource() const noexcept { return resource_; }
+    Resource* resource() const noexcept { return resource_; }
 
     template <class U>
-    bool operator==(const FreeListAllocator<U>& other) const noexcept {
+    bool operator==(const FreeListAllocator<U, Resource>& other) const noexcept {
         return resource_ == other.resource();
     }
 
 private:
-    FreeListResource* resource_;
+    Resource* resource_;
 };
 
 // Allocation policy for BasicOrderBook (see order_book.hpp).
 // std::scoped_allocator_adaptor makes the container-in-container case work: a price level
 // (std::list) created inside a std::map node receives the map's allocator, so the list's nodes
 // come from the same pool instead of from a default-constructed allocator.
-struct FreeListNodes {
-    using Resource = FreeListResource;
+template <bool PreTouch>
+struct BasicFreeListNodes {
+    using Resource = BasicFreeListResource<PreTouch>;
     template <class T>
-    using Allocator = std::scoped_allocator_adaptor<FreeListAllocator<T>>;
+    using Allocator = std::scoped_allocator_adaptor<FreeListAllocator<T, Resource>>;
     template <class T>
     static Allocator<T> allocator(Resource& resource) {
-        return Allocator<T>(FreeListAllocator<T>(&resource));
+        return Allocator<T>(FreeListAllocator<T, Resource>(&resource));
     }
 };
+
+using FreeListNodes = BasicFreeListNodes<false>;         // Experiment 006
+using FreeListTouchedNodes = BasicFreeListNodes<true>;   // Experiment 006b
 
 }  // namespace apex

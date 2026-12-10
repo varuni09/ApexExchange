@@ -159,4 +159,23 @@ TEST(FreeListOrderBook, IdenticalToStandardBookOnRandomStreams) {
     }
 }
 
+// ---- Page pre-touch variant (Experiment 006b): same behaviour ----
+TEST(FreeListTouchedOrderBook, IdenticalToStandardBookOnRandomStreams) {
+    for (std::uint64_t seed = 1; seed <= 10; ++seed) {
+        OrderBook standard(100'000);
+        apex::FreeListTouchedOrderBook touched(100'000);
+        RandomOperations generator(seed);
+        for (std::size_t i = 0; i < 20'000; ++i) {
+            const Operation op = generator.next();
+            if (op.kind == Operation::Kind::Submit) {
+                ASSERT_EQ(touched.submit(op.order), standard.submit(op.order)) << "seed " << seed << " op " << i;
+            } else {
+                ASSERT_EQ(touched.cancel(op.cancel_id), standard.cancel(op.cancel_id)) << "seed " << seed << " op " << i;
+            }
+        }
+        ASSERT_EQ(touched.snapshot(), standard.snapshot()) << "seed " << seed;
+        ASSERT_TRUE(touched.check_invariants());
+    }
+}
+
 }  // namespace

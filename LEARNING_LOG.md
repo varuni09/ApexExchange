@@ -21,3 +21,8 @@ pmr resource adds virtual calls. To verify with `perf stat` / `perf record` befo
 Same workload: pmr pool 28% slower than malloc (005), simple non-virtual free-list pool 25% faster (006).
 So "pool allocators are slow" was the wrong conclusion from 005. Cause of the difference not yet isolated.
 New puzzle: p99.9 about 90% worse with the free-list pool. Hypothesis (untested): page faults on fresh chunks.
+
+## 2026-12-10 — Measure the suspected cause before fixing it
+The p99.9 regression of the free-list pool was page faults: the counter showed 3,936 per run for the pool and 0 for
+malloc. Pre-touching removed the tail but not the faults: it moved them into the chunk-allocating operations.
+Also: my first page-fault self-check printed 0 because the compiler removed the memset; use volatile writes.

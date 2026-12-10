@@ -97,3 +97,7 @@ Decision: `FreeListOrderBook` stays an opt-in variant; the default is not change
 - Individual free-list Google Benchmark repetitions were not reviewed; ranges are not reported for them.
 - No hardware counters, no page-fault counts, so the p99.9 explanation is a hypothesis.
 - Pool memory is never returned until the book is destroyed; peak memory was not measured.
+
+## Update
+The p99.9 regression was explained and removed in Experiment 006b (`006b-chunk-pretouch.md`): it was page faults
+on first touch of the pool's chunks.

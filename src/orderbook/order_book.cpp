@@ -288,5 +288,6 @@ void BasicOrderBook<Nodes>::print(std::ostream& out, std::size_t max_levels) con
 template class BasicOrderBook<StdNodes>;
 template class BasicOrderBook<PooledNodes>;
 template class BasicOrderBook<FreeListNodes>;
+template class BasicOrderBook<FreeListTouchedNodes>;
 
 }  // namespace apex

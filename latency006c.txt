@@ -1,0 +1,171 @@
+ApexExchange latency benchmark
+  CPU:        13th Gen Intel(R) Core(TM) i5-1334U
+  Compiler:   13.3.0
+  Workload:   mixed random stream (see random_operations.hpp), seed 42
+  Index capacity hint: 100000
+  Trade buffer:        reused by caller
+  Node allocation:     standard (malloc)
+  Operations: 1000000 per run, 5 measured runs + 1 warm-up
+  Clock overhead (median of 2 back-to-back reads): 15 ns  <- included in every sample below
+
+run          ops/sec      p50      p95      p99     p99.9        max   (latencies in ns)
+1            9278840       74      206      324       614      61604   trades=656705   minflt=0
+2            9876956       72      185      287       536      77719   trades=656705   minflt=0
+3            8046103       75      298      508       895     194312   trades=656705   minflt=0
+4            9528179       73      196      312       589      64963   trades=656705   minflt=0
+5            9552070       72      199      321       582      58085   trades=656705   minflt=0
+
+Note: ops/sec here includes per-operation timing overhead, so it is lower
+than the Google Benchmark throughput figure. Report both, labelled.
+ApexExchange latency benchmark
+  CPU:        13th Gen Intel(R) Core(TM) i5-1334U
+  Compiler:   13.3.0
+  Workload:   mixed random stream (see random_operations.hpp), seed 42
+  Index capacity hint: 100000
+  Trade buffer:        reused by caller
+  Node allocation:     free-list pool (non-virtual)
+  Operations: 1000000 per run, 5 measured runs + 1 warm-up
+  Clock overhead (median of 2 back-to-back reads): 15 ns  <- included in every sample below
+
+run          ops/sec      p50      p95      p99     p99.9        max   (latencies in ns)
+1            8284933       64      281      494      1223     102905   trades=656705   minflt=3936
+2            7871631       65      321      560      1277     195652   trades=656705   minflt=3936
+3            8838833       63      254      463      1190     156214   trades=656705   minflt=3936
+4            9049921       63      241      434      1228      94090   trades=656705   minflt=3936
+5            8839989       63      251      453      1235     111786   trades=656705   minflt=3936
+
+Note: ops/sec here includes per-operation timing overhead, so it is lower
+than the Google Benchmark throughput figure. Report both, labelled.
+ApexExchange latency benchmark
+  CPU:        13th Gen Intel(R) Core(TM) i5-1334U
+  Compiler:   13.3.0
+  Workload:   mixed random stream (see random_operations.hpp), seed 42
+  Index capacity hint: 100000
+  Trade buffer:        reused by caller
+  Node allocation:     free-list pool, chunk pages pre-touched
+  Operations: 1000000 per run, 5 measured runs + 1 warm-up
+  Clock overhead (median of 2 back-to-back reads): 15 ns  <- included in every sample below
+
+run          ops/sec      p50      p95      p99     p99.9        max   (latencies in ns)
+1           10994590       60      145      237       458     142311   trades=656705   minflt=3936
+2           10901622       60      150      242       480      73349   trades=656705   minflt=3936
+3           10236939       60      171      297       557     157524   trades=656705   minflt=3936
+4           10850631       60      152      249       489     313838   trades=656705   minflt=3936
+5           10695348       61      152      248       495     288339   trades=656705   minflt=3936
+
+Note: ops/sec here includes per-operation timing overhead, so it is lower
+than the Google Benchmark throughput figure. Report both, labelled.
+ApexExchange latency benchmark
+  CPU:        13th Gen Intel(R) Core(TM) i5-1334U
+  Compiler:   13.3.0
+  Workload:   mixed random stream (see random_operations.hpp), seed 42
+  Index capacity hint: 100000
+  Trade buffer:        reused by caller
+  Node allocation:     standard (malloc)
+  Operations: 1000000 per run, 5 measured runs + 1 warm-up
+  Clock overhead (median of 2 back-to-back reads): 15 ns  <- included in every sample below
+
+run          ops/sec      p50      p95      p99     p99.9        max   (latencies in ns)
+1            9293075       73      207      358       627     502980   trades=656705   minflt=0
+2            9543561       73      196      309       575     136913   trades=656705   minflt=0
+3            9760080       72      188      299       551     163976   trades=656705   minflt=0
+4            9817265       71      189      297       550     239764   trades=656705   minflt=0
+5            9856393       71      184      288       541     226012   trades=656705   minflt=0
+
+Note: ops/sec here includes per-operation timing overhead, so it is lower
+than the Google Benchmark throughput figure. Report both, labelled.
+ApexExchange latency benchmark
+  CPU:        13th Gen Intel(R) Core(TM) i5-1334U
+  Compiler:   13.3.0
+  Workload:   mixed random stream (see random_operations.hpp), seed 42
+  Index capacity hint: 100000
+  Trade buffer:        reused by caller
+  Node allocation:     free-list pool (non-virtual)
+  Operations: 1000000 per run, 5 measured runs + 1 warm-up
+  Clock overhead (median of 2 back-to-back reads): 15 ns  <- included in every sample below
+
+run          ops/sec      p50      p95      p99     p99.9        max   (latencies in ns)
+1           10683247       61      153      254      1103      85002   trades=656705   minflt=3936
+2           10498329       61      165      285      1110     273365   trades=656705   minflt=3936
+3           10733763       60      155      259      1105     209046   trades=656705   minflt=3936
+4           10639652       61      154      260      1110     240654   trades=656705   minflt=3936
+5           10628125       61      154      258      1107     181941   trades=656705   minflt=3936
+
+Note: ops/sec here includes per-operation timing overhead, so it is lower
+than the Google Benchmark throughput figure. Report both, labelled.
+ApexExchange latency benchmark
+  CPU:        13th Gen Intel(R) Core(TM) i5-1334U
+  Compiler:   13.3.0
+  Workload:   mixed random stream (see random_operations.hpp), seed 42
+  Index capacity hint: 100000
+  Trade buffer:        reused by caller
+  Node allocation:     free-list pool, chunk pages pre-touched
+  Operations: 1000000 per run, 5 measured runs + 1 warm-up
+  Clock overhead (median of 2 back-to-back reads): 15 ns  <- included in every sample below
+
+run          ops/sec      p50      p95      p99     p99.9        max   (latencies in ns)
+1           10230954       61      165      268       516    1228351   trades=656705   minflt=3936
+2           10482056       61      161      265       516     197711   trades=656705   minflt=3936
+3           10248026       61      169      301       565     254440   trades=656705   minflt=3936
+4           10502764       61      164      269       524     100078   trades=656705   minflt=3936
+5           10535009       61      159      259       509     221728   trades=656705   minflt=3936
+
+Note: ops/sec here includes per-operation timing overhead, so it is lower
+than the Google Benchmark throughput figure. Report both, labelled.
+ApexExchange latency benchmark
+  CPU:        13th Gen Intel(R) Core(TM) i5-1334U
+  Compiler:   13.3.0
+  Workload:   mixed random stream (see random_operations.hpp), seed 42
+  Index capacity hint: 100000
+  Trade buffer:        reused by caller
+  Node allocation:     standard (malloc)
+  Operations: 1000000 per run, 5 measured runs + 1 warm-up
+  Clock overhead (median of 2 back-to-back reads): 15 ns  <- included in every sample below
+
+run          ops/sec      p50      p95      p99     p99.9        max   (latencies in ns)
+1            9605959       72      197      311       561     207832   trades=656705   minflt=0
+2            9253377       74      206      322       576     233545   trades=656705   minflt=0
+3            9495865       74      194      301       548     307350   trades=656705   minflt=0
+4            9368190       72      211      346       610     340744   trades=656705   minflt=0
+5            9594533       73      185      287       529    1225700   trades=656705   minflt=0
+
+Note: ops/sec here includes per-operation timing overhead, so it is lower
+than the Google Benchmark throughput figure. Report both, labelled.
+ApexExchange latency benchmark
+  CPU:        13th Gen Intel(R) Core(TM) i5-1334U
+  Compiler:   13.3.0
+  Workload:   mixed random stream (see random_operations.hpp), seed 42
+  Index capacity hint: 100000
+  Trade buffer:        reused by caller
+  Node allocation:     free-list pool (non-virtual)
+  Operations: 1000000 per run, 5 measured runs + 1 warm-up
+  Clock overhead (median of 2 back-to-back reads): 15 ns  <- included in every sample below
+
+run          ops/sec      p50      p95      p99     p99.9        max   (latencies in ns)
+1           10178293       61      173      339      1097     332728   trades=656705   minflt=3936
+2           10444632       61      166      281      1138      89598   trades=656705   minflt=3936
+3           10388973       61      165      282      1128     515226   trades=656705   minflt=3936
+4           10523434       61      163      276      1115     232854   trades=656705   minflt=3936
+5           10050878       63      176      310      1122     135947   trades=656705   minflt=3936
+
+Note: ops/sec here includes per-operation timing overhead, so it is lower
+than the Google Benchmark throughput figure. Report both, labelled.
+ApexExchange latency benchmark
+  CPU:        13th Gen Intel(R) Core(TM) i5-1334U
+  Compiler:   13.3.0
+  Workload:   mixed random stream (see random_operations.hpp), seed 42
+  Index capacity hint: 100000
+  Trade buffer:        reused by caller
+  Node allocation:     free-list pool, chunk pages pre-touched
+  Operations: 1000000 per run, 5 measured runs + 1 warm-up
+  Clock overhead (median of 2 back-to-back reads): 15 ns  <- included in every sample below
+
+run          ops/sec      p50      p95      p99     p99.9        max   (latencies in ns)
+1            9768958       62      183      307       571     200938   trades=656705   minflt=3936
+2           10040892       60      177      336       612     231566   trades=656705   minflt=3936
+3           10614757       60      158      262       524     181258   trades=656705   minflt=3936
+4           10419666       61      163      269       521     166834   trades=656705   minflt=3936
+5           10657460       60      160      264       512     190145   trades=656705   minflt=3936
+
+Note: ops/sec here includes per-operation timing overhead, so it is lower
+than the Google Benchmark throughput figure. Report both, labelled.
