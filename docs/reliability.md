@@ -79,7 +79,7 @@ Status: **Tested** / **Partial** / **Untested**.
 |---|---|---|---|---|---|
 | 17 | `kill -9` during journal appends | File stays valid | `Journal.SurvivesKill9DuringAppends` | Tested | |
 | 18 | `kill -9` of the server | Every acked command is in the journal | `GroupCommit.KillNineAfterAckNeverLosesAckedCommands`, `JournalPipelineReal.KillNineNeverLosesCommandsReportedDurable`, `kill9_server_test.sh` | Tested | Process crash only |
-| 19 | Power loss, OS crash | none | no test | Untested | See "What can be lost" |
+| 19 | Power loss, OS crash | none | no test | Not claimed | Cannot be tested under WSL2 (no way to cut power or drop the device cache). See "What can be lost" |
 | 20 | Journal append or sync failure | Pipeline stops; nothing after the failure is durable | `JournalPipeline.AppendFailure...`, `SyncFailure...` | Partial | Injected sink failures only; no real failing disk (ENOSPC, EFBIG). At server level (no test by name): direct mode does not apply the command and drops the client; pipeline mode withholds acks and `run()` returns with `error()` set |
 | 21 | Ack before durable | Never | `ServerPipeline.AcksOnlyAfterDurableAndJournalMatches`, `GroupCommit.AckImpliesCommandIsInJournalFileAndFewSyncs` | Tested | `--sync-every` mode: check |
 

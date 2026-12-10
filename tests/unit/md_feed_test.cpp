@@ -106,3 +106,36 @@ TEST(GapDetector, RandomDeliveryNeverLosesTrack) {
     EXPECT_EQ(g.next_expected(), end);
     EXPECT_TRUE(g.missing().empty());
 }
+
+TEST(GapDetector, LateJoinWithDefaultStartRecordsGapFromOne) {
+    GapDetector g;
+    const auto r = g.on_packet(100, 1);
+    EXPECT_EQ(r.event, SeqEvent::Gap);
+    EXPECT_EQ(r.gap, (SeqRange{1, 100}));
+    EXPECT_EQ(g.next_expected(), 101u);
+    ASSERT_EQ(g.missing().size(), 1u);
+}
+
+TEST(GapDetector, LateJoinWithExplicitStartHasNoGap) {
+    GapDetector g(100);
+    EXPECT_EQ(g.on_packet(100, 1).event, SeqEvent::InOrder);
+    EXPECT_EQ(g.next_expected(), 101u);
+    EXPECT_TRUE(g.missing().empty());
+}
+
+TEST(GapDetector, LargeSequenceNumbersWithoutOverflowWork) {
+    const uint64_t base = UINT64_MAX - 10;
+    GapDetector g(base);
+    EXPECT_EQ(g.on_packet(base, 5).event, SeqEvent::InOrder);
+    EXPECT_EQ(g.next_expected(), base + 5);
+    EXPECT_EQ(g.on_packet(base + 5, 5).event, SeqEvent::InOrder);
+    EXPECT_EQ(g.next_expected(), UINT64_MAX);
+}
+
+// Diagnostic, not an assertion: what happens when first_seq + count overflows?
+TEST(GapDetector, DISABLED_DiagnoseOverflowAtUint64Max) {
+    GapDetector g(UINT64_MAX);
+    const auto r = g.on_packet(UINT64_MAX, 1);
+    std::printf("event=%d next_expected=%llu missing=%zu\n", static_cast<int>(r.event),
+                static_cast<unsigned long long>(g.next_expected()), g.missing().size());
+}
