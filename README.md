@@ -24,9 +24,9 @@ and research project, not a trading bot. It never touches real money.
 | Throughput and latency benchmarks | ✅ Implemented |
 | Nasdaq TotalView-ITCH 5.0 parser, replay order book, snapshots, CSV export | ✅ Implemented (supported messages only, see docs) |
 | Memory and allocation experiments (002–006b) | ✅ Done. Synthetic workload: p50 -31.5%, max -87%, tail percentiles (p99, p99.9) not distinguishable. See `docs/engineering-reports/phase5-summary.md` |
-| Networking: TCP server, framing, journaled commands, group commit (545x over sync-per-command, WSL2 virtual disk) | ✅ Implemented, localhost only. UDP market-data feed: packet codec and gap detector done, UDP transport in progress. SPSC event pipeline: planned |
+| Networking: TCP server (epoll, framing), journaled commands, group commit (545x over sync-per-command, WSL2 virtual disk), journal pipeline mode (SPSC queue + journal thread), UDP market-data feed with gap detection and retransmit | ✅ Implemented, localhost only. See experiments 007-009 and `docs/reliability.md` |
 | Event journal, snapshots, crash recovery | ✅ Implemented and tested for process crash and file damage (not power failure). See `docs/engineering-reports/phase7-recovery.md` |
-| Strategy simulation sandbox | Planned (Phase 8) |
+| Strategy simulation sandbox (portfolio tracker, seeded simulator, TWAP, market maker) | ✅ Implemented on synthetic order flow only; says nothing about real markets (experiment 010) |
 
 ## Matching rules
 
