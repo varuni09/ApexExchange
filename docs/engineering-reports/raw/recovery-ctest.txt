@@ -1,0 +1,236 @@
+Internal ctest changing into directory: /home/varuni/ApexExchange/build
+Test project /home/varuni/ApexExchange/build
+        Start   1: OrderValidation.AcceptsNormalLimitOrder
+  1/115 Test   #1: OrderValidation.AcceptsNormalLimitOrder .............................   Passed    0.00 sec
+        Start   2: OrderValidation.RejectsZeroId
+  2/115 Test   #2: OrderValidation.RejectsZeroId .......................................   Passed    0.00 sec
+        Start   3: OrderValidation.RejectsZeroQuantity
+  3/115 Test   #3: OrderValidation.RejectsZeroQuantity .................................   Passed    0.00 sec
+        Start   4: OrderValidation.RejectsNonPositiveLimitPrice
+  4/115 Test   #4: OrderValidation.RejectsNonPositiveLimitPrice ........................   Passed    0.00 sec
+        Start   5: OrderValidation.MarketOrderMustHaveZeroPrice
+  5/115 Test   #5: OrderValidation.MarketOrderMustHaveZeroPrice ........................   Passed    0.00 sec
+        Start   6: PricePrinting.UsesFourDecimalPlaces
+  6/115 Test   #6: PricePrinting.UsesFourDecimalPlaces .................................   Passed    0.00 sec
+        Start   7: PricePrinting.HandlesNegativePrices
+  7/115 Test   #7: PricePrinting.HandlesNegativePrices .................................   Passed    0.00 sec
+        Start   8: OrderBookCapacity.HintDoesNotLimitTheBook
+  8/115 Test   #8: OrderBookCapacity.HintDoesNotLimitTheBook ...........................   Passed    0.00 sec
+        Start   9: OrderBookTest.TradeBufferVersionAppendsAndDoesNotClear
+  9/115 Test   #9: OrderBookTest.TradeBufferVersionAppendsAndDoesNotClear ..............   Passed    0.00 sec
+        Start  10: OrderBookTest.TradeBufferVersionLeavesBufferUntouchedOnRejection
+ 10/115 Test  #10: OrderBookTest.TradeBufferVersionLeavesBufferUntouchedOnRejection ....   Passed    0.00 sec
+        Start  11: OrderBookTest.EmptyBookHasNoPrices
+ 11/115 Test  #11: OrderBookTest.EmptyBookHasNoPrices ..................................   Passed    0.00 sec
+        Start  12: OrderBookTest.NonCrossingOrdersRest
+ 12/115 Test  #12: OrderBookTest.NonCrossingOrdersRest .................................   Passed    0.00 sec
+        Start  13: OrderBookTest.BestBidIsHighestBestAskIsLowest
+ 13/115 Test  #13: OrderBookTest.BestBidIsHighestBestAskIsLowest .......................   Passed    0.00 sec
+        Start  14: OrderBookTest.ExactMatchFillsBothCompletely
+ 14/115 Test  #14: OrderBookTest.ExactMatchFillsBothCompletely .........................   Passed    0.00 sec
+        Start  15: OrderBookTest.TimePriorityWithinPriceLevel
+ 15/115 Test  #15: OrderBookTest.TimePriorityWithinPriceLevel ..........................   Passed    0.00 sec
+        Start  16: OrderBookTest.TradesAtRestingPrice
+ 16/115 Test  #16: OrderBookTest.TradesAtRestingPrice ..................................   Passed    0.00 sec
+        Start  17: OrderBookTest.PartialFillRestsRemainder
+ 17/115 Test  #17: OrderBookTest.PartialFillRestsRemainder .............................   Passed    0.00 sec
+        Start  18: OrderBookTest.PartiallyFilledRestingOrderKeepsPriority
+ 18/115 Test  #18: OrderBookTest.PartiallyFilledRestingOrderKeepsPriority ..............   Passed    0.00 sec
+        Start  19: OrderBookTest.SweepsMultipleLevelsInPriceOrder
+ 19/115 Test  #19: OrderBookTest.SweepsMultipleLevelsInPriceOrder ......................   Passed    0.00 sec
+        Start  20: OrderBookTest.LimitStopsAtItsPrice
+ 20/115 Test  #20: OrderBookTest.LimitStopsAtItsPrice ..................................   Passed    0.00 sec
+        Start  21: OrderBookTest.MarketOrderRemainderIsCancelled
+ 21/115 Test  #21: OrderBookTest.MarketOrderRemainderIsCancelled .......................   Passed    0.00 sec
+        Start  22: OrderBookTest.MarketOrderIntoEmptyBook
+ 22/115 Test  #22: OrderBookTest.MarketOrderIntoEmptyBook ..............................   Passed    0.00 sec
+        Start  23: OrderBookTest.RejectsInvalidOrder
+ 23/115 Test  #23: OrderBookTest.RejectsInvalidOrder ...................................   Passed    0.00 sec
+        Start  24: OrderBookTest.RejectsDuplicateActiveId
+ 24/115 Test  #24: OrderBookTest.RejectsDuplicateActiveId ..............................   Passed    0.00 sec
+        Start  25: OrderBookTest.CancelRemovesOrderAndEmptyLevel
+ 25/115 Test  #25: OrderBookTest.CancelRemovesOrderAndEmptyLevel .......................   Passed    0.00 sec
+        Start  26: OrderBookTest.CancelUnknownIdFails
+ 26/115 Test  #26: OrderBookTest.CancelUnknownIdFails ..................................   Passed    0.00 sec
+        Start  27: OrderBookTest.CancelledOrderLosesItsPlace
+ 27/115 Test  #27: OrderBookTest.CancelledOrderLosesItsPlace ...........................   Passed    0.00 sec
+        Start  28: OrderBookTest.FullyFilledIdCanBeCancelledNoLonger
+ 28/115 Test  #28: OrderBookTest.FullyFilledIdCanBeCancelledNoLonger ...................   Passed    0.00 sec
+        Start  29: PooledOrderBook.MatchesInPriceTimeOrder
+ 29/115 Test  #29: PooledOrderBook.MatchesInPriceTimeOrder .............................   Passed    0.00 sec
+        Start  30: PooledOrderBook.CancelRemovesOrderAndEmptyLevel
+ 30/115 Test  #30: PooledOrderBook.CancelRemovesOrderAndEmptyLevel .....................   Passed    0.00 sec
+        Start  31: PooledOrderBook.HintDoesNotLimitTheBookAndReusesFreedNodes
+ 31/115 Test  #31: PooledOrderBook.HintDoesNotLimitTheBookAndReusesFreedNodes ..........   Passed    0.00 sec
+        Start  32: PooledOrderBook.DestroyingABookWithRestingOrdersIsSafe
+ 32/115 Test  #32: PooledOrderBook.DestroyingABookWithRestingOrdersIsSafe ..............   Passed    0.00 sec
+        Start  33: FreeListResource.FreedBlockIsReusedForTheSameSizeClass
+ 33/115 Test  #33: FreeListResource.FreedBlockIsReusedForTheSameSizeClass ..............   Passed    0.00 sec
+        Start  34: FreeListResource.DifferentSizeClassesDoNotShareBlocks
+ 34/115 Test  #34: FreeListResource.DifferentSizeClassesDoNotShareBlocks ...............   Passed    0.00 sec
+        Start  35: FreeListResource.LiveBlocksAreDistinctAlignedAndAcrossChunks
+ 35/115 Test  #35: FreeListResource.LiveBlocksAreDistinctAlignedAndAcrossChunks ........   Passed    0.00 sec
+        Start  36: FreeListResource.LargeAndOverAlignedRequestsFallBackToOperatorNew
+ 36/115 Test  #36: FreeListResource.LargeAndOverAlignedRequestsFallBackToOperatorNew ...   Passed    0.00 sec
+        Start  37: FreeListOrderBook.MatchesInPriceTimeOrder
+ 37/115 Test  #37: FreeListOrderBook.MatchesInPriceTimeOrder ...........................   Passed    0.00 sec
+        Start  38: FreeListOrderBook.CancelRemovesOrderAndEmptyLevel
+ 38/115 Test  #38: FreeListOrderBook.CancelRemovesOrderAndEmptyLevel ...................   Passed    0.00 sec
+        Start  39: FreeListOrderBook.HintDoesNotLimitTheBookAndFreedNodesAreReused
+ 39/115 Test  #39: FreeListOrderBook.HintDoesNotLimitTheBookAndFreedNodesAreReused .....   Passed    0.00 sec
+        Start  40: FreeListOrderBook.DestroyingABookWithRestingOrdersIsSafe
+ 40/115 Test  #40: FreeListOrderBook.DestroyingABookWithRestingOrdersIsSafe ............   Passed    0.00 sec
+        Start  41: FreeListOrderBook.IdenticalToStandardBookOnRandomStreams
+ 41/115 Test  #41: FreeListOrderBook.IdenticalToStandardBookOnRandomStreams ............   Passed    0.13 sec
+        Start  42: FreeListTouchedOrderBook.IdenticalToStandardBookOnRandomStreams
+ 42/115 Test  #42: FreeListTouchedOrderBook.IdenticalToStandardBookOnRandomStreams .....   Passed    0.03 sec
+        Start  43: Differential.OrderBookAndPooledOrderBookMatchReferenceEngine
+ 43/115 Test  #43: Differential.OrderBookAndPooledOrderBookMatchReferenceEngine ........   Passed    1.82 sec
+        Start  44: ItchDecode.BigEndianIntegers
+ 44/115 Test  #44: ItchDecode.BigEndianIntegers ........................................   Passed    0.00 sec
+        Start  45: ItchDecode.TimestampFormatting
+ 45/115 Test  #45: ItchDecode.TimestampFormatting ......................................   Passed    0.00 sec
+        Start  46: ItchDecode.TrimmedSymbol
+ 46/115 Test  #46: ItchDecode.TrimmedSymbol ............................................   Passed    0.00 sec
+        Start  47: ItchParse.SystemEvent
+ 47/115 Test  #47: ItchParse.SystemEvent ...............................................   Passed    0.00 sec
+        Start  48: ItchParse.StockDirectory
+ 48/115 Test  #48: ItchParse.StockDirectory ............................................   Passed    0.00 sec
+        Start  49: ItchParse.AddOrder
+ 49/115 Test  #49: ItchParse.AddOrder ..................................................   Passed    0.00 sec
+        Start  50: ItchParse.AddOrderWithAttribution
+ 50/115 Test  #50: ItchParse.AddOrderWithAttribution ...................................   Passed    0.00 sec
+        Start  51: ItchParse.OrderExecuted
+ 51/115 Test  #51: ItchParse.OrderExecuted .............................................   Passed    0.00 sec
+        Start  52: ItchParse.OrderExecutedWithPrice
+ 52/115 Test  #52: ItchParse.OrderExecutedWithPrice ....................................   Passed    0.00 sec
+        Start  53: ItchParse.OrderCancel
+ 53/115 Test  #53: ItchParse.OrderCancel ...............................................   Passed    0.00 sec
+        Start  54: ItchParse.OrderDelete
+ 54/115 Test  #54: ItchParse.OrderDelete ...............................................   Passed    0.00 sec
+        Start  55: ItchParse.OrderReplace
+ 55/115 Test  #55: ItchParse.OrderReplace ..............................................   Passed    0.00 sec
+        Start  56: ItchParse.NonCrossTrade
+ 56/115 Test  #56: ItchParse.NonCrossTrade .............................................   Passed    0.00 sec
+        Start  57: ItchParse.CrossTrade
+ 57/115 Test  #57: ItchParse.CrossTrade ................................................   Passed    0.00 sec
+        Start  58: ItchParse.BrokenTrade
+ 58/115 Test  #58: ItchParse.BrokenTrade ...............................................   Passed    0.00 sec
+        Start  59: ItchParse.KnownButUndecodedTypeKeepsHeader
+ 59/115 Test  #59: ItchParse.KnownButUndecodedTypeKeepsHeader ..........................   Passed    0.00 sec
+        Start  60: ItchParse.RejectsEmpty
+ 60/115 Test  #60: ItchParse.RejectsEmpty ..............................................   Passed    0.00 sec
+        Start  61: ItchParse.RejectsUnknownType
+ 61/115 Test  #61: ItchParse.RejectsUnknownType ........................................   Passed    0.00 sec
+        Start  62: ItchParse.RejectsInvalidAddOrderSide
+ 62/115 Test  #62: ItchParse.RejectsInvalidAddOrderSide ................................   Passed    0.00 sec
+        Start  63: ItchParse.RejectsWrongLengthForEveryType
+ 63/115 Test  #63: ItchParse.RejectsWrongLengthForEveryType ............................   Passed    0.00 sec
+        Start  64: ItchParse.FailedParseLeavesOutputUnchanged
+ 64/115 Test  #64: ItchParse.FailedParseLeavesOutputUnchanged ..........................   Passed    0.00 sec
+        Start  65: FrameReader.EmptyStreamIsCleanEnd
+ 65/115 Test  #65: FrameReader.EmptyStreamIsCleanEnd ...................................   Passed    0.00 sec
+        Start  66: FrameReader.ReadsMessagesInOrder
+ 66/115 Test  #66: FrameReader.ReadsMessagesInOrder ....................................   Passed    0.00 sec
+        Start  67: FrameReader.TruncatedLengthPrefix
+ 67/115 Test  #67: FrameReader.TruncatedLengthPrefix ...................................   Passed    0.00 sec
+        Start  68: FrameReader.TruncatedBody
+ 68/115 Test  #68: FrameReader.TruncatedBody ...........................................   Passed    0.00 sec
+        Start  69: FrameReader.ZeroLengthFrameIsReturnedAndRejectedByParser
+ 69/115 Test  #69: FrameReader.ZeroLengthFrameIsReturnedAndRejectedByParser ............   Passed    0.00 sec
+        Start  70: FrameReader.ManyMessagesAcrossBufferRefills
+ 70/115 Test  #70: FrameReader.ManyMessagesAcrossBufferRefills .........................   Passed    0.02 sec
+        Start  71: FrameReader.MaximumLengthFrame
+ 71/115 Test  #71: FrameReader.MaximumLengthFrame ......................................   Passed    0.00 sec
+        Start  72: ReplayOrderBookTest.EmptyBook
+ 72/115 Test  #72: ReplayOrderBookTest.EmptyBook .......................................   Passed    0.00 sec
+        Start  73: ReplayOrderBookTest.AddsOrdersAndMaintainsBestPrices
+ 73/115 Test  #73: ReplayOrderBookTest.AddsOrdersAndMaintainsBestPrices ................   Passed    0.00 sec
+        Start  74: ReplayOrderBookTest.PreservesFifoOrder
+ 74/115 Test  #74: ReplayOrderBookTest.PreservesFifoOrder ..............................   Passed    0.00 sec
+        Start  75: ReplayOrderBookTest.PartialExecutionReducesQuantity
+ 75/115 Test  #75: ReplayOrderBookTest.PartialExecutionReducesQuantity .................   Passed    0.00 sec
+        Start  76: ReplayOrderBookTest.FullExecutionRemovesOrder
+ 76/115 Test  #76: ReplayOrderBookTest.FullExecutionRemovesOrder .......................   Passed    0.00 sec
+        Start  77: ReplayOrderBookTest.PartialCancellationReducesQuantity
+ 77/115 Test  #77: ReplayOrderBookTest.PartialCancellationReducesQuantity ..............   Passed    0.00 sec
+        Start  78: ReplayOrderBookTest.DeleteRemovesEntireOrder
+ 78/115 Test  #78: ReplayOrderBookTest.DeleteRemovesEntireOrder ........................   Passed    0.00 sec
+        Start  79: ReplayOrderBookTest.ReplacementUsesNewIdAndPrice
+ 79/115 Test  #79: ReplayOrderBookTest.ReplacementUsesNewIdAndPrice ....................   Passed    0.00 sec
+        Start  80: ReplayOrderBookTest.AllowsTemporarilyCrossedBook
+ 80/115 Test  #80: ReplayOrderBookTest.AllowsTemporarilyCrossedBook ....................   Passed    0.00 sec
+        Start  81: ReplayOrderBookTest.RejectsInvalidOperations
+ 81/115 Test  #81: ReplayOrderBookTest.RejectsInvalidOperations ........................   Passed    0.00 sec
+        Start  82: ReplayEngineTest.ProcessesAddOrder
+ 82/115 Test  #82: ReplayEngineTest.ProcessesAddOrder ..................................   Passed    0.00 sec
+        Start  83: ReplayEngineTest.ProcessesExecution
+ 83/115 Test  #83: ReplayEngineTest.ProcessesExecution .................................   Passed    0.00 sec
+        Start  84: ReplayEngineTest.ProcessesCancellation
+ 84/115 Test  #84: ReplayEngineTest.ProcessesCancellation ..............................   Passed    0.00 sec
+        Start  85: ReplayEngineTest.ProcessesDeletion
+ 85/115 Test  #85: ReplayEngineTest.ProcessesDeletion ..................................   Passed    0.00 sec
+        Start  86: ReplayEngineTest.ProcessesReplacement
+ 86/115 Test  #86: ReplayEngineTest.ProcessesReplacement ...............................   Passed    0.00 sec
+        Start  87: ReplayEngineTest.MaintainsSeparateStockBooks
+ 87/115 Test  #87: ReplayEngineTest.MaintainsSeparateStockBooks ........................   Passed    0.00 sec
+        Start  88: ReplayEngineTest.TracksStockDirectory
+ 88/115 Test  #88: ReplayEngineTest.TracksStockDirectory ...............................   Passed    0.00 sec
+        Start  89: ReplayEngineTest.IgnoresNonDisplayedTradeReports
+ 89/115 Test  #89: ReplayEngineTest.IgnoresNonDisplayedTradeReports ....................   Passed    0.00 sec
+        Start  90: ReplayEngineTest.CountsRejectedEvents
+ 90/115 Test  #90: ReplayEngineTest.CountsRejectedEvents ...............................   Passed    0.00 sec
+        Start  91: MarketSnapshotTest.CapturesEmptyBook
+ 91/115 Test  #91: MarketSnapshotTest.CapturesEmptyBook ................................   Passed    0.00 sec
+        Start  92: MarketSnapshotTest.CapturesBestPricesSpreadAndMidpoint
+ 92/115 Test  #92: MarketSnapshotTest.CapturesBestPricesSpreadAndMidpoint ..............   Passed    0.00 sec
+        Start  93: MarketSnapshotTest.AggregatesQuantityAtEachPriceLevel
+ 93/115 Test  #93: MarketSnapshotTest.AggregatesQuantityAtEachPriceLevel ...............   Passed    0.00 sec
+        Start  94: MarketSnapshotTest.RespectsRequestedDepth
+ 94/115 Test  #94: MarketSnapshotTest.RespectsRequestedDepth ...........................   Passed    0.00 sec
+        Start  95: MarketSnapshotTest.HandlesOneSidedBook
+ 95/115 Test  #95: MarketSnapshotTest.HandlesOneSidedBook ..............................   Passed    0.00 sec
+        Start  96: SnapshotCsvTest.WritesHeaderWithRequestedDepth
+ 96/115 Test  #96: SnapshotCsvTest.WritesHeaderWithRequestedDepth ......................   Passed    0.00 sec
+        Start  97: SnapshotCsvTest.WritesSnapshotRow
+ 97/115 Test  #97: SnapshotCsvTest.WritesSnapshotRow ...................................   Passed    0.00 sec
+        Start  98: SnapshotCsvTest.EscapesSymbolsContainingCommasAndQuotes
+ 98/115 Test  #98: SnapshotCsvTest.EscapesSymbolsContainingCommasAndQuotes .............   Passed    0.00 sec
+        Start  99: SnapshotCsvTest.WritesEmptyLevelsAsEmptyFields
+ 99/115 Test  #99: SnapshotCsvTest.WritesEmptyLevelsAsEmptyFields ......................   Passed    0.00 sec
+        Start 100: ItchFuzz.ParserSurvivesRandomBytes
+100/115 Test #100: ItchFuzz.ParserSurvivesRandomBytes ..................................   Passed    0.02 sec
+        Start 101: ItchFuzz.FrameReaderSurvivesRandomStreams
+101/115 Test #101: ItchFuzz.FrameReaderSurvivesRandomStreams ...........................   Passed    0.04 sec
+        Start 102: Journal.RoundTrip
+102/115 Test #102: Journal.RoundTrip ...................................................   Passed    0.02 sec
+        Start 103: Journal.TruncatedTailAtEveryCutPoint
+103/115 Test #103: Journal.TruncatedTailAtEveryCutPoint ................................   Passed    0.00 sec
+        Start 104: Journal.ReopenTruncatesTornTailAndContinuesSequence
+104/115 Test #104: Journal.ReopenTruncatesTornTailAndContinuesSequence .................   Passed    0.00 sec
+        Start 105: Journal.CorruptionInMiddleIsDetectedNotSkipped
+105/115 Test #105: Journal.CorruptionInMiddleIsDetectedNotSkipped ......................   Passed    0.00 sec
+        Start 106: Journal.BadHeader
+106/115 Test #106: Journal.BadHeader ...................................................   Passed    0.00 sec
+        Start 107: Journal.SurvivesKill9DuringAppends
+107/115 Test #107: Journal.SurvivesKill9DuringAppends ..................................   Passed    1.77 sec
+        Start 108: ReplayRecovery.FullJournalReproducesBookAndTrades
+108/115 Test #108: ReplayRecovery.FullJournalReproducesBookAndTrades ...................   Passed    0.01 sec
+        Start 109: ReplayRecovery.TornJournalRecoversExactPrefixState
+109/115 Test #109: ReplayRecovery.TornJournalRecoversExactPrefixState ..................   Passed    0.02 sec
+        Start 110: SnapshotRecovery.SnapshotPlusTailEqualsOriginal
+110/115 Test #110: SnapshotRecovery.SnapshotPlusTailEqualsOriginal .....................   Passed    0.02 sec
+        Start 111: SnapshotRecovery.MissingSnapshotFallsBackToFullReplay
+111/115 Test #111: SnapshotRecovery.MissingSnapshotFallsBackToFullReplay ...............   Passed    0.01 sec
+        Start 112: SnapshotRecovery.CorruptSnapshotIsDetectedAndFullReplayUsed
+112/115 Test #112: SnapshotRecovery.CorruptSnapshotIsDetectedAndFullReplayUsed .........   Passed    0.01 sec
+        Start 113: SnapshotRecovery.TruncatedSnapshotIsCorrupt
+113/115 Test #113: SnapshotRecovery.TruncatedSnapshotIsCorrupt .........................   Passed    0.01 sec
+        Start 114: SnapshotRecovery.SnapshotAheadOfJournalIsRejected
+114/115 Test #114: SnapshotRecovery.SnapshotAheadOfJournalIsRejected ...................   Passed    0.01 sec
+        Start 115: SnapshotRecovery.TornJournalTailWithSnapshot
+115/115 Test #115: SnapshotRecovery.TornJournalTailWithSnapshot ........................   Passed    0.01 sec
+
+100% tests passed, 0 tests failed out of 115
+
+Total Test time (real) =   4.13 sec

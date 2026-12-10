@@ -1,0 +1,34 @@
+Internal ctest changing into directory: /home/varuni/ApexExchange/build-asan
+Test project /home/varuni/ApexExchange/build-asan
+      Start 102: Journal.RoundTrip
+ 1/14 Test #102: Journal.RoundTrip .............................................   Passed    0.04 sec
+      Start 103: Journal.TruncatedTailAtEveryCutPoint
+ 2/14 Test #103: Journal.TruncatedTailAtEveryCutPoint ..........................   Passed    0.03 sec
+      Start 104: Journal.ReopenTruncatesTornTailAndContinuesSequence
+ 3/14 Test #104: Journal.ReopenTruncatesTornTailAndContinuesSequence ...........   Passed    0.02 sec
+      Start 105: Journal.CorruptionInMiddleIsDetectedNotSkipped
+ 4/14 Test #105: Journal.CorruptionInMiddleIsDetectedNotSkipped ................   Passed    0.03 sec
+      Start 106: Journal.BadHeader
+ 5/14 Test #106: Journal.BadHeader .............................................   Passed    0.02 sec
+      Start 107: Journal.SurvivesKill9DuringAppends
+ 6/14 Test #107: Journal.SurvivesKill9DuringAppends ............................   Passed   22.60 sec
+      Start 108: ReplayRecovery.FullJournalReproducesBookAndTrades
+ 7/14 Test #108: ReplayRecovery.FullJournalReproducesBookAndTrades .............   Passed    0.39 sec
+      Start 109: ReplayRecovery.TornJournalRecoversExactPrefixState
+ 8/14 Test #109: ReplayRecovery.TornJournalRecoversExactPrefixState ............   Passed    1.03 sec
+      Start 110: SnapshotRecovery.SnapshotPlusTailEqualsOriginal
+ 9/14 Test #110: SnapshotRecovery.SnapshotPlusTailEqualsOriginal ...............   Passed    0.26 sec
+      Start 111: SnapshotRecovery.MissingSnapshotFallsBackToFullReplay
+10/14 Test #111: SnapshotRecovery.MissingSnapshotFallsBackToFullReplay .........   Passed    0.07 sec
+      Start 112: SnapshotRecovery.CorruptSnapshotIsDetectedAndFullReplayUsed
+11/14 Test #112: SnapshotRecovery.CorruptSnapshotIsDetectedAndFullReplayUsed ...   Passed    0.08 sec
+      Start 113: SnapshotRecovery.TruncatedSnapshotIsCorrupt
+12/14 Test #113: SnapshotRecovery.TruncatedSnapshotIsCorrupt ...................   Passed    0.05 sec
+      Start 114: SnapshotRecovery.SnapshotAheadOfJournalIsRejected
+13/14 Test #114: SnapshotRecovery.SnapshotAheadOfJournalIsRejected .............   Passed    0.05 sec
+      Start 115: SnapshotRecovery.TornJournalTailWithSnapshot
+14/14 Test #115: SnapshotRecovery.TornJournalTailWithSnapshot ..................   Passed    0.08 sec
+
+100% tests passed, 0 tests failed out of 14
+
+Total Test time (real) =  24.77 sec

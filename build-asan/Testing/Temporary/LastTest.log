@@ -1,0 +1,381 @@
+Start testing: Dec 10 05:37 UTC
+----------------------------------------------------------
+102/115 Testing: Journal.RoundTrip
+102/115 Test: Journal.RoundTrip
+Command: "/home/varuni/ApexExchange/build-asan/apex_tests" "--gtest_filter=Journal.RoundTrip" "--gtest_also_run_disabled_tests"
+Directory: /home/varuni/ApexExchange/build-asan
+"Journal.RoundTrip" start time: Dec 10 05:37 UTC
+Output:
+----------------------------------------------------------
+Running main() from /home/varuni/ApexExchange/build-asan/_deps/googletest-src/googletest/src/gtest_main.cc
+Note: Google Test filter = Journal.RoundTrip
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from Journal
+[ RUN      ] Journal.RoundTrip
+[       OK ] Journal.RoundTrip (11 ms)
+[----------] 1 test from Journal (11 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (12 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.04 sec
+----------------------------------------------------------
+Test Passed.
+"Journal.RoundTrip" end time: Dec 10 05:37 UTC
+"Journal.RoundTrip" time elapsed: 00:00:00
+----------------------------------------------------------
+
+103/115 Testing: Journal.TruncatedTailAtEveryCutPoint
+103/115 Test: Journal.TruncatedTailAtEveryCutPoint
+Command: "/home/varuni/ApexExchange/build-asan/apex_tests" "--gtest_filter=Journal.TruncatedTailAtEveryCutPoint" "--gtest_also_run_disabled_tests"
+Directory: /home/varuni/ApexExchange/build-asan
+"Journal.TruncatedTailAtEveryCutPoint" start time: Dec 10 05:37 UTC
+Output:
+----------------------------------------------------------
+Running main() from /home/varuni/ApexExchange/build-asan/_deps/googletest-src/googletest/src/gtest_main.cc
+Note: Google Test filter = Journal.TruncatedTailAtEveryCutPoint
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from Journal
+[ RUN      ] Journal.TruncatedTailAtEveryCutPoint
+[       OK ] Journal.TruncatedTailAtEveryCutPoint (2 ms)
+[----------] 1 test from Journal (2 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (2 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.03 sec
+----------------------------------------------------------
+Test Passed.
+"Journal.TruncatedTailAtEveryCutPoint" end time: Dec 10 05:37 UTC
+"Journal.TruncatedTailAtEveryCutPoint" time elapsed: 00:00:00
+----------------------------------------------------------
+
+104/115 Testing: Journal.ReopenTruncatesTornTailAndContinuesSequence
+104/115 Test: Journal.ReopenTruncatesTornTailAndContinuesSequence
+Command: "/home/varuni/ApexExchange/build-asan/apex_tests" "--gtest_filter=Journal.ReopenTruncatesTornTailAndContinuesSequence" "--gtest_also_run_disabled_tests"
+Directory: /home/varuni/ApexExchange/build-asan
+"Journal.ReopenTruncatesTornTailAndContinuesSequence" start time: Dec 10 05:37 UTC
+Output:
+----------------------------------------------------------
+Running main() from /home/varuni/ApexExchange/build-asan/_deps/googletest-src/googletest/src/gtest_main.cc
+Note: Google Test filter = Journal.ReopenTruncatesTornTailAndContinuesSequence
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from Journal
+[ RUN      ] Journal.ReopenTruncatesTornTailAndContinuesSequence
+[       OK ] Journal.ReopenTruncatesTornTailAndContinuesSequence (0 ms)
+[----------] 1 test from Journal (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"Journal.ReopenTruncatesTornTailAndContinuesSequence" end time: Dec 10 05:37 UTC
+"Journal.ReopenTruncatesTornTailAndContinuesSequence" time elapsed: 00:00:00
+----------------------------------------------------------
+
+105/115 Testing: Journal.CorruptionInMiddleIsDetectedNotSkipped
+105/115 Test: Journal.CorruptionInMiddleIsDetectedNotSkipped
+Command: "/home/varuni/ApexExchange/build-asan/apex_tests" "--gtest_filter=Journal.CorruptionInMiddleIsDetectedNotSkipped" "--gtest_also_run_disabled_tests"
+Directory: /home/varuni/ApexExchange/build-asan
+"Journal.CorruptionInMiddleIsDetectedNotSkipped" start time: Dec 10 05:37 UTC
+Output:
+----------------------------------------------------------
+Running main() from /home/varuni/ApexExchange/build-asan/_deps/googletest-src/googletest/src/gtest_main.cc
+Note: Google Test filter = Journal.CorruptionInMiddleIsDetectedNotSkipped
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from Journal
+[ RUN      ] Journal.CorruptionInMiddleIsDetectedNotSkipped
+[       OK ] Journal.CorruptionInMiddleIsDetectedNotSkipped (0 ms)
+[----------] 1 test from Journal (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.03 sec
+----------------------------------------------------------
+Test Passed.
+"Journal.CorruptionInMiddleIsDetectedNotSkipped" end time: Dec 10 05:37 UTC
+"Journal.CorruptionInMiddleIsDetectedNotSkipped" time elapsed: 00:00:00
+----------------------------------------------------------
+
+106/115 Testing: Journal.BadHeader
+106/115 Test: Journal.BadHeader
+Command: "/home/varuni/ApexExchange/build-asan/apex_tests" "--gtest_filter=Journal.BadHeader" "--gtest_also_run_disabled_tests"
+Directory: /home/varuni/ApexExchange/build-asan
+"Journal.BadHeader" start time: Dec 10 05:37 UTC
+Output:
+----------------------------------------------------------
+Running main() from /home/varuni/ApexExchange/build-asan/_deps/googletest-src/googletest/src/gtest_main.cc
+Note: Google Test filter = Journal.BadHeader
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from Journal
+[ RUN      ] Journal.BadHeader
+[       OK ] Journal.BadHeader (0 ms)
+[----------] 1 test from Journal (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"Journal.BadHeader" end time: Dec 10 05:37 UTC
+"Journal.BadHeader" time elapsed: 00:00:00
+----------------------------------------------------------
+
+107/115 Testing: Journal.SurvivesKill9DuringAppends
+107/115 Test: Journal.SurvivesKill9DuringAppends
+Command: "/home/varuni/ApexExchange/build-asan/apex_tests" "--gtest_filter=Journal.SurvivesKill9DuringAppends" "--gtest_also_run_disabled_tests"
+Directory: /home/varuni/ApexExchange/build-asan
+"Journal.SurvivesKill9DuringAppends" start time: Dec 10 05:37 UTC
+Output:
+----------------------------------------------------------
+Running main() from /home/varuni/ApexExchange/build-asan/_deps/googletest-src/googletest/src/gtest_main.cc
+Note: Google Test filter = Journal.SurvivesKill9DuringAppends
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from Journal
+[ RUN      ] Journal.SurvivesKill9DuringAppends
+[       OK ] Journal.SurvivesKill9DuringAppends (22540 ms)
+[----------] 1 test from Journal (22540 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (22540 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =  22.60 sec
+----------------------------------------------------------
+Test Passed.
+"Journal.SurvivesKill9DuringAppends" end time: Dec 10 05:38 UTC
+"Journal.SurvivesKill9DuringAppends" time elapsed: 00:00:22
+----------------------------------------------------------
+
+108/115 Testing: ReplayRecovery.FullJournalReproducesBookAndTrades
+108/115 Test: ReplayRecovery.FullJournalReproducesBookAndTrades
+Command: "/home/varuni/ApexExchange/build-asan/apex_tests" "--gtest_filter=ReplayRecovery.FullJournalReproducesBookAndTrades" "--gtest_also_run_disabled_tests"
+Directory: /home/varuni/ApexExchange/build-asan
+"ReplayRecovery.FullJournalReproducesBookAndTrades" start time: Dec 10 05:38 UTC
+Output:
+----------------------------------------------------------
+Running main() from /home/varuni/ApexExchange/build-asan/_deps/googletest-src/googletest/src/gtest_main.cc
+Note: Google Test filter = ReplayRecovery.FullJournalReproducesBookAndTrades
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from ReplayRecovery
+[ RUN      ] ReplayRecovery.FullJournalReproducesBookAndTrades
+[       OK ] ReplayRecovery.FullJournalReproducesBookAndTrades (366 ms)
+[----------] 1 test from ReplayRecovery (366 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (366 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.39 sec
+----------------------------------------------------------
+Test Passed.
+"ReplayRecovery.FullJournalReproducesBookAndTrades" end time: Dec 10 05:38 UTC
+"ReplayRecovery.FullJournalReproducesBookAndTrades" time elapsed: 00:00:00
+----------------------------------------------------------
+
+109/115 Testing: ReplayRecovery.TornJournalRecoversExactPrefixState
+109/115 Test: ReplayRecovery.TornJournalRecoversExactPrefixState
+Command: "/home/varuni/ApexExchange/build-asan/apex_tests" "--gtest_filter=ReplayRecovery.TornJournalRecoversExactPrefixState" "--gtest_also_run_disabled_tests"
+Directory: /home/varuni/ApexExchange/build-asan
+"ReplayRecovery.TornJournalRecoversExactPrefixState" start time: Dec 10 05:38 UTC
+Output:
+----------------------------------------------------------
+Running main() from /home/varuni/ApexExchange/build-asan/_deps/googletest-src/googletest/src/gtest_main.cc
+Note: Google Test filter = ReplayRecovery.TornJournalRecoversExactPrefixState
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from ReplayRecovery
+[ RUN      ] ReplayRecovery.TornJournalRecoversExactPrefixState
+[       OK ] ReplayRecovery.TornJournalRecoversExactPrefixState (1008 ms)
+[----------] 1 test from ReplayRecovery (1008 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (1008 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   1.03 sec
+----------------------------------------------------------
+Test Passed.
+"ReplayRecovery.TornJournalRecoversExactPrefixState" end time: Dec 10 05:38 UTC
+"ReplayRecovery.TornJournalRecoversExactPrefixState" time elapsed: 00:00:01
+----------------------------------------------------------
+
+110/115 Testing: SnapshotRecovery.SnapshotPlusTailEqualsOriginal
+110/115 Test: SnapshotRecovery.SnapshotPlusTailEqualsOriginal
+Command: "/home/varuni/ApexExchange/build-asan/apex_tests" "--gtest_filter=SnapshotRecovery.SnapshotPlusTailEqualsOriginal" "--gtest_also_run_disabled_tests"
+Directory: /home/varuni/ApexExchange/build-asan
+"SnapshotRecovery.SnapshotPlusTailEqualsOriginal" start time: Dec 10 05:38 UTC
+Output:
+----------------------------------------------------------
+Running main() from /home/varuni/ApexExchange/build-asan/_deps/googletest-src/googletest/src/gtest_main.cc
+Note: Google Test filter = SnapshotRecovery.SnapshotPlusTailEqualsOriginal
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from SnapshotRecovery
+[ RUN      ] SnapshotRecovery.SnapshotPlusTailEqualsOriginal
+[       OK ] SnapshotRecovery.SnapshotPlusTailEqualsOriginal (233 ms)
+[----------] 1 test from SnapshotRecovery (233 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (233 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.26 sec
+----------------------------------------------------------
+Test Passed.
+"SnapshotRecovery.SnapshotPlusTailEqualsOriginal" end time: Dec 10 05:38 UTC
+"SnapshotRecovery.SnapshotPlusTailEqualsOriginal" time elapsed: 00:00:00
+----------------------------------------------------------
+
+111/115 Testing: SnapshotRecovery.MissingSnapshotFallsBackToFullReplay
+111/115 Test: SnapshotRecovery.MissingSnapshotFallsBackToFullReplay
+Command: "/home/varuni/ApexExchange/build-asan/apex_tests" "--gtest_filter=SnapshotRecovery.MissingSnapshotFallsBackToFullReplay" "--gtest_also_run_disabled_tests"
+Directory: /home/varuni/ApexExchange/build-asan
+"SnapshotRecovery.MissingSnapshotFallsBackToFullReplay" start time: Dec 10 05:38 UTC
+Output:
+----------------------------------------------------------
+Running main() from /home/varuni/ApexExchange/build-asan/_deps/googletest-src/googletest/src/gtest_main.cc
+Note: Google Test filter = SnapshotRecovery.MissingSnapshotFallsBackToFullReplay
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from SnapshotRecovery
+[ RUN      ] SnapshotRecovery.MissingSnapshotFallsBackToFullReplay
+[       OK ] SnapshotRecovery.MissingSnapshotFallsBackToFullReplay (46 ms)
+[----------] 1 test from SnapshotRecovery (46 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (46 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.07 sec
+----------------------------------------------------------
+Test Passed.
+"SnapshotRecovery.MissingSnapshotFallsBackToFullReplay" end time: Dec 10 05:38 UTC
+"SnapshotRecovery.MissingSnapshotFallsBackToFullReplay" time elapsed: 00:00:00
+----------------------------------------------------------
+
+112/115 Testing: SnapshotRecovery.CorruptSnapshotIsDetectedAndFullReplayUsed
+112/115 Test: SnapshotRecovery.CorruptSnapshotIsDetectedAndFullReplayUsed
+Command: "/home/varuni/ApexExchange/build-asan/apex_tests" "--gtest_filter=SnapshotRecovery.CorruptSnapshotIsDetectedAndFullReplayUsed" "--gtest_also_run_disabled_tests"
+Directory: /home/varuni/ApexExchange/build-asan
+"SnapshotRecovery.CorruptSnapshotIsDetectedAndFullReplayUsed" start time: Dec 10 05:38 UTC
+Output:
+----------------------------------------------------------
+Running main() from /home/varuni/ApexExchange/build-asan/_deps/googletest-src/googletest/src/gtest_main.cc
+Note: Google Test filter = SnapshotRecovery.CorruptSnapshotIsDetectedAndFullReplayUsed
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from SnapshotRecovery
+[ RUN      ] SnapshotRecovery.CorruptSnapshotIsDetectedAndFullReplayUsed
+[       OK ] SnapshotRecovery.CorruptSnapshotIsDetectedAndFullReplayUsed (52 ms)
+[----------] 1 test from SnapshotRecovery (52 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (53 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.08 sec
+----------------------------------------------------------
+Test Passed.
+"SnapshotRecovery.CorruptSnapshotIsDetectedAndFullReplayUsed" end time: Dec 10 05:38 UTC
+"SnapshotRecovery.CorruptSnapshotIsDetectedAndFullReplayUsed" time elapsed: 00:00:00
+----------------------------------------------------------
+
+113/115 Testing: SnapshotRecovery.TruncatedSnapshotIsCorrupt
+113/115 Test: SnapshotRecovery.TruncatedSnapshotIsCorrupt
+Command: "/home/varuni/ApexExchange/build-asan/apex_tests" "--gtest_filter=SnapshotRecovery.TruncatedSnapshotIsCorrupt" "--gtest_also_run_disabled_tests"
+Directory: /home/varuni/ApexExchange/build-asan
+"SnapshotRecovery.TruncatedSnapshotIsCorrupt" start time: Dec 10 05:38 UTC
+Output:
+----------------------------------------------------------
+Running main() from /home/varuni/ApexExchange/build-asan/_deps/googletest-src/googletest/src/gtest_main.cc
+Note: Google Test filter = SnapshotRecovery.TruncatedSnapshotIsCorrupt
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from SnapshotRecovery
+[ RUN      ] SnapshotRecovery.TruncatedSnapshotIsCorrupt
+[       OK ] SnapshotRecovery.TruncatedSnapshotIsCorrupt (16 ms)
+[----------] 1 test from SnapshotRecovery (16 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (17 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.05 sec
+----------------------------------------------------------
+Test Passed.
+"SnapshotRecovery.TruncatedSnapshotIsCorrupt" end time: Dec 10 05:38 UTC
+"SnapshotRecovery.TruncatedSnapshotIsCorrupt" time elapsed: 00:00:00
+----------------------------------------------------------
+
+114/115 Testing: SnapshotRecovery.SnapshotAheadOfJournalIsRejected
+114/115 Test: SnapshotRecovery.SnapshotAheadOfJournalIsRejected
+Command: "/home/varuni/ApexExchange/build-asan/apex_tests" "--gtest_filter=SnapshotRecovery.SnapshotAheadOfJournalIsRejected" "--gtest_also_run_disabled_tests"
+Directory: /home/varuni/ApexExchange/build-asan
+"SnapshotRecovery.SnapshotAheadOfJournalIsRejected" start time: Dec 10 05:38 UTC
+Output:
+----------------------------------------------------------
+Running main() from /home/varuni/ApexExchange/build-asan/_deps/googletest-src/googletest/src/gtest_main.cc
+Note: Google Test filter = SnapshotRecovery.SnapshotAheadOfJournalIsRejected
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from SnapshotRecovery
+[ RUN      ] SnapshotRecovery.SnapshotAheadOfJournalIsRejected
+[       OK ] SnapshotRecovery.SnapshotAheadOfJournalIsRejected (24 ms)
+[----------] 1 test from SnapshotRecovery (25 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (25 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.05 sec
+----------------------------------------------------------
+Test Passed.
+"SnapshotRecovery.SnapshotAheadOfJournalIsRejected" end time: Dec 10 05:38 UTC
+"SnapshotRecovery.SnapshotAheadOfJournalIsRejected" time elapsed: 00:00:00
+----------------------------------------------------------
+
+115/115 Testing: SnapshotRecovery.TornJournalTailWithSnapshot
+115/115 Test: SnapshotRecovery.TornJournalTailWithSnapshot
+Command: "/home/varuni/ApexExchange/build-asan/apex_tests" "--gtest_filter=SnapshotRecovery.TornJournalTailWithSnapshot" "--gtest_also_run_disabled_tests"
+Directory: /home/varuni/ApexExchange/build-asan
+"SnapshotRecovery.TornJournalTailWithSnapshot" start time: Dec 10 05:38 UTC
+Output:
+----------------------------------------------------------
+Running main() from /home/varuni/ApexExchange/build-asan/_deps/googletest-src/googletest/src/gtest_main.cc
+Note: Google Test filter = SnapshotRecovery.TornJournalTailWithSnapshot
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from SnapshotRecovery
+[ RUN      ] SnapshotRecovery.TornJournalTailWithSnapshot
+[       OK ] SnapshotRecovery.TornJournalTailWithSnapshot (56 ms)
+[----------] 1 test from SnapshotRecovery (56 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (56 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.08 sec
+----------------------------------------------------------
+Test Passed.
+"SnapshotRecovery.TornJournalTailWithSnapshot" end time: Dec 10 05:38 UTC
+"SnapshotRecovery.TornJournalTailWithSnapshot" time elapsed: 00:00:00
+----------------------------------------------------------
+
+End testing: Dec 10 05:38 UTC

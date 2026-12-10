@@ -25,7 +25,7 @@ and research project, not a trading bot. It never touches real money.
 | Nasdaq TotalView-ITCH 5.0 parser, replay order book, snapshots, CSV export | ✅ Implemented (supported messages only, see docs) |
 | Memory and allocation experiments (002–006b) | ✅ Done. Synthetic workload: p50 -31.5%, max -87%, tail percentiles (p99, p99.9) not distinguishable. See `docs/engineering-reports/phase5-summary.md` |
 | Networking, event pipeline, concurrency | Planned (Phase 6) |
-| Event journal, snapshots, crash recovery | Planned (Phase 7) |
+| Event journal, snapshots, crash recovery | ✅ Implemented and tested for process crash and file damage (not power failure). See `docs/engineering-reports/phase7-recovery.md` |
 | Strategy simulation sandbox | Planned (Phase 8) |
 
 ## Matching rules
