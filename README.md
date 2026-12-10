@@ -24,7 +24,7 @@ and research project, not a trading bot. It never touches real money.
 | Throughput and latency benchmarks | ✅ Implemented |
 | Nasdaq TotalView-ITCH 5.0 parser, replay order book, snapshots, CSV export | ✅ Implemented (supported messages only, see docs) |
 | Memory and allocation experiments (002–006b) | ✅ Done. Synthetic workload: p50 -31.5%, max -87%, tail percentiles (p99, p99.9) not distinguishable. See `docs/engineering-reports/phase5-summary.md` |
-| Networking, event pipeline, concurrency | Planned (Phase 6) |
+| Networking (TCP server, framing) | ✅ Phase 6a implemented, localhost only. Event pipeline and concurrency: planned |
 | Event journal, snapshots, crash recovery | ✅ Implemented and tested for process crash and file damage (not power failure). See `docs/engineering-reports/phase7-recovery.md` |
 | Strategy simulation sandbox | Planned (Phase 8) |
 

@@ -5,3 +5,4 @@
 - 2026-12-10: Phase 5 summary written (docs/engineering-reports/phase5-summary.md): p50 -31.5%, max -87%, tail percentiles unchanged. Phase 5 complete.
 - 2026-12-10: Phase 7 (journal, snapshots, recovery) tests and report: docs/engineering-reports/phase7-recovery.md.
 - 2026-12-10: Journal write-latency benchmark done: docs/engineering-reports/phase7-journal-latency.md. Phase 7 complete.
+- 2026-12-10: Phase 6a (epoll TCP server, framing, journaled commands) done. 9 Wire/Server tests pass in the normal build and under TSan (GCC, ASLR disabled via setarch). Smoke test: recovery on restart verified.
