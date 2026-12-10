@@ -6,7 +6,7 @@ REPS=${REPS:-3}
 OUT=${OUT:-docs/experiments/009-batch-size-raw.txt}
 mkdir -p "$(dirname "$OUT")"
 {
-  date
+  date; git rev-parse --short HEAD; uptime
   lscpu | grep -E 'Model name|^CPU\(s\)'
   uname -sr
   g++ --version | head -1

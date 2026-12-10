@@ -1,5 +1,7 @@
 # Experiment 009: journal batch cap sweep (pipeline mode)
 
+> **Revised:** findings 1 and 3 were revised after a 5-repetition rerun; see docs/experiments/008-009-rerun.md.
+
 ## Question
 Experiment 008 found pipeline mode about 39% slower than group-commit at client window 1024, and a follow-up showed the journal
 thread averaged 249.7 commands per fdatasync against a cap of 256. Does the batch cap explain the slowdown?
@@ -39,11 +41,9 @@ A window holds 64 commands, so every cap >= 64 does the same work (about 3,150 f
 1.6x, which is the noise level of this setup.
 
 ## Findings
-1. At window 1024 the hypothesis holds: throughput follows the fdatasync count, and caps >= 1024 match group-commit.
+1. At window 1024 the hypothesis holds: throughput follows the fdatasync count, and caps >= 1024 were fastest (the ratio to group-commit is not stable across sessions; see the rerun).
 2. The experiment 008 slowdown at window 1024 came from the batch cap (256), not from the pipeline design itself.
-3. Correction to experiment 008: group-commit window 64 measured 33,365 cmds/s there and 73,397 here, same machine and code.
-   The 008 claim "pipeline 1.66x faster at window 64" is not reproduced (pipeline cap 256 is 0.86x of group-commit here).
-   Window 1 was not re-run. The 008 window 1 and 64 comparisons are unconfirmed.
+3. (Withdrawn) The correction written here rested on one outlier group-commit session; see the rerun.
 4. Server default batch cap changed to 1024; `--pipeline --batch N` overrides it. The journal thread only drains what is already
    queued, so a large cap adds no waiting. Not tested: bursts larger than 1024, and any difference between 1024 and 4096 beyond noise.
 

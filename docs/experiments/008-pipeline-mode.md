@@ -60,5 +60,6 @@ The follow-up section below measures the first one. The rest need separate exper
 pipeline: durable=200000 syncs=801 failed=0
 Average commands per fdatasync: 249.7 (batch cap 256)
 
-## Correction (experiment 009)
-Windows 1 and 64 were not reproduced in experiment 009 (group-commit window 64: 73,397 cmds/s there vs 33,365 here). The window 1024 slowdown is explained by the batch cap. Treat the window 1 and 64 comparisons above as unconfirmed.
+
+## Revision (5-repetition rerun)
+The earlier "correction" calling the window 1 and 64 results unconfirmed over-weighted one outlier session. The rerun (docs/experiments/008-009-rerun.md) reproduces the window 64 advantage (1.37x, non-overlapping ranges); the window 1 advantage is likely but not established (1.18x, overlapping ranges).

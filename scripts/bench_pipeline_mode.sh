@@ -6,7 +6,7 @@ REPS=${REPS:-3}
 OUT=${OUT:-docs/experiments/008-pipeline-mode-raw.txt}
 mkdir -p "$(dirname "$OUT")"
 {
-  date
+  date; git rev-parse --short HEAD; uptime
   lscpu | grep -E 'Model name|^CPU\(s\)'
   free -h | head -2
   uname -sr
