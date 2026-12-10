@@ -132,10 +132,16 @@ TEST(GapDetector, LargeSequenceNumbersWithoutOverflowWork) {
     EXPECT_EQ(g.next_expected(), UINT64_MAX);
 }
 
-// Diagnostic, not an assertion: what happens when first_seq + count overflows?
-TEST(GapDetector, DISABLED_DiagnoseOverflowAtUint64Max) {
+TEST(GapDetector, OverflowingRangeIsRejectedAndStateUnchanged) {
     GapDetector g(UINT64_MAX);
-    const auto r = g.on_packet(UINT64_MAX, 1);
-    std::printf("event=%d next_expected=%llu missing=%zu\n", static_cast<int>(r.event),
-                static_cast<unsigned long long>(g.next_expected()), g.missing().size());
+    EXPECT_EQ(g.on_packet(UINT64_MAX, 1).event, SeqEvent::Invalid);
+    EXPECT_EQ(g.next_expected(), UINT64_MAX);
+    EXPECT_TRUE(g.missing().empty());
+
+    GapDetector h(UINT64_MAX - 10);
+    EXPECT_EQ(h.on_packet(UINT64_MAX - 3, 10).event, SeqEvent::Invalid);  // would end past 2^64
+    EXPECT_EQ(h.next_expected(), UINT64_MAX - 10);
+    EXPECT_TRUE(h.missing().empty());
+    EXPECT_EQ(h.on_packet(UINT64_MAX - 10, 10).event, SeqEvent::InOrder);  // exact fit still works
+    EXPECT_EQ(h.next_expected(), UINT64_MAX);
 }

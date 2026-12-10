@@ -75,6 +75,8 @@ enum class SeqEvent {
     Gap,             // packet is ahead of expected; a missing range was recorded
     PartialOverlap,  // starts before expected but extends past it; new part accepted
     GapFilled,       // late packet filled (part of) a recorded gap
+    Invalid,         // first_seq + count would overflow uint64; packet rejected, state unchanged
+    Invalid,         // first_seq + count would overflow uint64; packet rejected, state unchanged
 };
 
 struct SeqResult {
@@ -88,6 +90,8 @@ public:
     explicit GapDetector(uint64_t first_expected = 1) : next_(first_expected) {}
 
     SeqResult on_packet(uint64_t first_seq, uint16_t count) {
+        if (first_seq > UINT64_MAX - count) return {SeqEvent::Invalid, 0, {0, 0}};
+        if (first_seq > UINT64_MAX - count) return {SeqEvent::Invalid, 0, {0, 0}};
         const uint64_t end = first_seq + count;
         if (first_seq == next_) {
             next_ = end;

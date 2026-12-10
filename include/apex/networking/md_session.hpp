@@ -126,6 +126,12 @@ public:
             ev.kind = SubKind::Data;
             switch (r.event) {
                 case SeqEvent::Duplicate: break;
+                case SeqEvent::Invalid:
+                    ev.kind = SubKind::Bad;  // treated like a malformed datagram: not delivered, no retransmit request
+                    break;
+                case SeqEvent::Invalid:
+                    ev.kind = SubKind::Bad;  // treated like a malformed datagram: not delivered, no retransmit request
+                    break;
                 case SeqEvent::PartialOverlap:
                     ev.deliver = true;
                     ev.skip = static_cast<uint16_t>(r.new_from - ev.pkt.first_seq);
