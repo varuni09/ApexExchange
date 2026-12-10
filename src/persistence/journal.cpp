@@ -134,7 +134,11 @@ uint64_t JournalWriter::append(uint16_t type, const uint8_t* payload, size_t len
     return next_seq_++;
 }
 
-bool JournalWriter::sync() { return fd_ >= 0 && ::fdatasync(fd_) == 0; }
+bool JournalWriter::sync() {
+    if (fd_ < 0 || ::fdatasync(fd_) != 0) return false;
+    ++sync_count_;
+    return true;
+}
 
 void JournalWriter::close() {
     if (fd_ >= 0) { ::close(fd_); fd_ = -1; }

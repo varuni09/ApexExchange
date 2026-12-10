@@ -109,6 +109,7 @@ void Server::reject(Conn& c, uint8_t type, uint8_t reason) {
 bool Server::journal_append(uint16_t type, const std::vector<uint8_t>& payload) {
     if (!journal_) return true;
     if (journal_->append(type, payload.data(), payload.size()) == 0) return false;
+    unsynced_ = true;
     if (sync_every_ > 0 && ++since_sync_ >= sync_every_) {
         since_sync_ = 0;
         if (!journal_->sync()) return false;
@@ -175,6 +176,10 @@ bool Server::on_readable(Conn& c) {
         if (st == DecodeStatus::NeedMore) break;
         if (st == DecodeStatus::Error) return false;
         if (!handle_frame(c, f)) return false;
+    }
+    if (group_commit_ && unsynced_) {
+        unsynced_ = false;
+        if (!journal_->sync()) return false;  // not durable: close without sending any ack
     }
     const bool ok = flush(c);
     return ok && !eof;

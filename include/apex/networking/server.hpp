@@ -28,6 +28,7 @@ public:
     void stop();                    // callable from another thread or a signal handler
     const std::string& error() const { return error_; }
     void set_sync_every(uint32_t n) { sync_every_ = n; }
+    void set_group_commit(bool on) { group_commit_ = on; }
 
 private:
     struct Conn {
@@ -60,6 +61,8 @@ private:
     std::string error_;
     uint32_t sync_every_ = 0;
     uint32_t since_sync_ = 0;
+    bool group_commit_ = false;
+    bool unsynced_ = false;
 };
 
 }  // namespace apex::net

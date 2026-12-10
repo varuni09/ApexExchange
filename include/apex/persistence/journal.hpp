@@ -43,6 +43,7 @@ public:
     bool sync();  // fdatasync
     void close();
     uint64_t next_seq() const { return next_seq_; }
+    uint64_t sync_count() const { return sync_count_; }
     const std::string& error() const { return error_; }
     RecoveryStatus open_status() const { return open_status_; }
     ~JournalWriter() { close(); }
@@ -51,6 +52,7 @@ private:
     int fd_ = -1;
     SyncMode mode_ = SyncMode::Buffered;
     uint64_t next_seq_ = 1;
+    uint64_t sync_count_ = 0;
     std::string error_;
     RecoveryStatus open_status_ = RecoveryStatus::Clean;
 };

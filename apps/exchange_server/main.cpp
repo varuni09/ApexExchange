@@ -15,7 +15,8 @@ void on_signal(int) { if (g_server) g_server->stop(); }
 }  // namespace
 
 int main(int argc, char** argv) {
-    if (argc != 3 && !(argc == 5 && std::string(argv[3]) == "--sync-every")) { std::fprintf(stderr, "usage: %s <port> <journal path>\n", argv[0]); return 2; }
+    const bool gc = (argc == 4 && std::string(argv[3]) == "--group-commit");
+    if (argc != 3 && !gc && !(argc == 5 && std::string(argv[3]) == "--sync-every")) { std::fprintf(stderr, "usage: %s <port> <journal path>\n", argv[0]); return 2; }
     const auto port = static_cast<uint16_t>(std::atoi(argv[1]));
     const std::string jpath = argv[2];
 
@@ -39,6 +40,7 @@ int main(int argc, char** argv) {
     apex::net::Server server(book, &journal);
     if (!server.listen_on(port)) { std::fprintf(stderr, "listen failed: %s\n", server.error().c_str()); return 1; }
     if (argc == 5) server.set_sync_every(static_cast<uint32_t>(std::atoi(argv[4])));
+    if (gc) server.set_group_commit(true);
     g_server = &server;
     std::signal(SIGINT, on_signal);
     std::signal(SIGTERM, on_signal);
