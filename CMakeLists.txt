@@ -141,3 +141,9 @@ find_package(Threads REQUIRED)
 add_executable(apex_queue_bench apps/queue_bench/main.cpp)
 target_include_directories(apex_queue_bench PRIVATE ${CMAKE_SOURCE_DIR}/include)
 target_link_libraries(apex_queue_bench PRIVATE Threads::Threads)
+
+add_executable(apex_kill9_client apps/kill9_client/main.cpp)
+target_link_libraries(apex_kill9_client PRIVATE apex_core)
+
+add_executable(apex_kill9_client apps/kill9_client/main.cpp)
+target_link_libraries(apex_kill9_client PRIVATE apex_core)
