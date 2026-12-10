@@ -101,8 +101,9 @@ the standard variant's worst p50 (73 ns). Raw output: `docs/benchmarks/raw/laten
   misses are the main cost; it shows the pool added cost. No counters were collected (`perf` was
   not available), so the pointer-chasing explanation remains untested.
 - **H3: refuted.** Predicted p50 5-12% faster and p99 8-18% faster; measured p50 +26.8% and
-  p99 +23.1% (slower). The "max unchanged" part was not analysed in this note (the max
-  column is in `docs/benchmarks/raw/latency005.txt`).
+  p99 +23.1% (slower). The "max unchanged" part held: max latency median was 151,890 ns (standard, range
+  63,913-1,222,510) vs 137,566.5 ns (pooled, range 41,080-266,211). The ranges overlap almost
+  entirely, so the max is dominated by outliers, not by the allocator.
 - **H4: happened.** It gave a 20% probability that the pooled version would not be at least 3%
   faster. It was not faster at all. The listed causes (virtual call, chunk growth, memory never
   returned) are untested, so none can be named as the real cause.
