@@ -112,7 +112,7 @@ ctest --test-dir build --output-on-failure
 - Single instrument; no self-trade prevention, order modification, IOC or FOK.
 - Power loss and OS crash are not tested (WSL2 cannot simulate them); process crash (kill -9) is.
 - Benchmarks come from one laptop under WSL2; native Linux reruns and hardware counters (perf) are still to do.
-- Experiments 008 and 009 were measured on journal format v1; v2 records are 4 bytes larger and were not re-measured.
+- Experiments 008 and 009 were first measured on journal format v1 (3 repetitions) and re-measured with 5 repetitions on the v2 files; the pipeline-vs-group-commit ratio varies between sessions (docs/experiments/008-009-rerun.md).
 - Strategy results use synthetic order flow and say nothing about real markets.
 
 ## License
