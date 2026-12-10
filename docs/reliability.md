@@ -57,7 +57,8 @@ Status: **Tested** / **Partial** / **Untested**.
 |---|---|---|---|---|---|
 | 8 | Lost, duplicated, reordered packets | Gaps detected and filled by retransmit request; duplicates ignored | `GapDetector.*`, `MdUdp.LossDuplicationReorderThenRetransmitConverges`, `MdSession.UdpRecoveryViaHeartbeatAndRetransmitRequests`, `SubscriberLearnsLostTailFromHeartbeat` | Tested | Loopback with injected faults, not a real network |
 | 9 | Retransmit history evicted | Publisher reports "incomplete" | `MdSession.PublisherEvictionReportsIncomplete` | Partial | What the subscriber does next (snapshot resync?) is untested |
-| 10 | Sequence-number wraparound, subscriber joining late | none | no test | Untested | |
+| 10 | Late-joining subscriber (first packet has sequence N > 1) | With the default start the detector records the gap [1, N) as missing; with an explicit start there is no gap | `GapDetector.LateJoinWithDefaultStartRecordsGapFromOne`, `GapDetector.LateJoinWithExplicitStartHasNoGap` | Partial | Detector only; what `MdSession` does with a gap starting at 1 was not checked |
+| 10b | Sequence number near UINT64_MAX | Ordinary wraparound is unreachable (64-bit). A packet whose `first_seq + count` would overflow is rejected (`SeqEvent::Invalid`), detector state unchanged; the subscriber treats it as a malformed datagram, delivers nothing and requests no retransmit | `GapDetector.OverflowingRangeIsRejectedAndStateUnchanged`, `GapDetector.LargeSequenceNumbersWithoutOverflowWork`, `MdSession.SubscriberTreatsOverflowingSequenceRangeAsBadAndKeepsState` | Tested | Sequence number UINT64_MAX itself can never be accepted |
 
 ### C. Journal and recovery
 
