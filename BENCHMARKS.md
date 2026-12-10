@@ -179,3 +179,7 @@ Median of 15 runs, WSL2, full table and limits in `docs/experiments/007-spsc-vs-
 - Throughput: SPSC 99.8M-129.2M items/s vs mutex 5.4M-5.6M items/s (about 18-23x)
 - One-way latency p50: SPSC 47-118 ns (bimodal per run) vs mutex about 15.5 us
 - One-way latency p99: SPSC about 0.31-0.34 us vs mutex about 25-28 us
+
+## Experiment 008: pipeline vs group-commit server (2026-12-10)
+Median cmds/s, pipeline / group-commit: window 1: 745 / 500; window 64: 55,284 / 33,365; window 1024: 208,515 / 341,746.
+13th Gen i5-1334U, WSL2, g++ 13.3.0 Release, 3 runs per cell. Details and limits: docs/experiments/008-pipeline-mode.md.
