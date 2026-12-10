@@ -85,8 +85,9 @@ TEST(ServerPipeline, AcksOnlyAfterDurableAndJournalMatches) {
             EXPECT_EQ(pd::get(f.payload.data(), 8), acks);
             // An ack may only be visible once its command is durable.
             EXPECT_GE(pipe->durable(), acks) << "ack " << acks << " arrived before durable()";
-            if (acks % 500 == 0)
+            if (acks % 500 == 0) {
                 EXPECT_GE(apex::persistence::read_journal(path).records.size(), acks);
+            }
         }
     }
     ::shutdown(fd, SHUT_RDWR);

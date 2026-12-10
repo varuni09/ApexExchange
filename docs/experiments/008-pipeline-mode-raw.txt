@@ -1,0 +1,11 @@
+Thu Dec 10 07:58:55 UTC 2026
+CPU(s):                                  12
+Model name:                              13th Gen Intel(R) Core(TM) i5-1334U
+               total        used        free      shared  buff/cache   available
+Mem:           7.6Gi       1.8Gi       5.0Gi       3.9Mi       990Mi       5.8Gi
+Linux 6.18.58.1-microsoft-standard-WSL2
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+CMAKE_BUILD_TYPE:STRING=Release
+
+mode,window,rep,commands,cmds_per_s,win_p50_ns,win_p99_ns,win_max_ns,trades
+--group-commit,1,1,20000,567,1747742,3986864,18674985,14461
