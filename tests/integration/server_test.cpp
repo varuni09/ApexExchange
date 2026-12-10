@@ -436,3 +436,107 @@ TEST(GroupCommit, KillNineAfterAckNeverLosesAckedCommands) {
         std::remove(path.c_str());
     }
 }
+
+// ---------------- Journal pipeline against the real journal ----------------
+#include <chrono>
+#include <thread>
+
+#include "apex/concurrency/journal_pipeline.hpp"
+
+namespace {
+using JPipe = apex::concurrency::JournalPipeline<persistence::JournalWriter, 1024>;
+}  // namespace
+
+TEST(JournalPipelineReal, DurableCountNeverExceedsFileAndFinalJournalMatches) {
+    const std::string path = "/tmp/apex_jp_a_" + std::to_string(::getpid()) + ".journal";
+    std::remove(path.c_str());
+    const auto cmds = gc_commands(5, 20000);
+    persistence::JournalWriter j;
+    ASSERT_TRUE(j.open(path, persistence::SyncMode::Buffered));
+    auto pipe = std::make_unique<JPipe>(j);
+    pipe->start();
+    for (size_t i = 0; i < cmds.size();) {
+        const auto r = pipe->submit(cmds[i].jtype, cmds[i].payload.data(), cmds[i].payload.size());
+        if (r.status == JPipe::Submit::Full) {
+            std::this_thread::yield();
+            continue;
+        }
+        ASSERT_EQ(r.status, JPipe::Submit::Queued);
+        ++i;
+        if (i % 4000 == 0) {
+            const uint64_t d = pipe->durable();  // everything counted durable must already be readable in the file
+            EXPECT_GE(persistence::read_journal(path).records.size(), d) << "at command " << i;
+        }
+    }
+    pipe->stop();
+    ASSERT_FALSE(pipe->failed());
+    EXPECT_EQ(pipe->durable(), cmds.size());
+    EXPECT_LE(pipe->syncs(), cmds.size() / 4) << "expected group commit batching";
+    pipe.reset();
+    j.close();
+    const auto r = persistence::read_journal(path);
+    EXPECT_EQ(r.status, persistence::RecoveryStatus::Clean);
+    ASSERT_EQ(r.records.size(), cmds.size());
+    for (size_t i = 0; i < cmds.size(); ++i) {
+        ASSERT_EQ(r.records[i].type, cmds[i].jtype) << i;
+        ASSERT_EQ(r.records[i].payload, cmds[i].payload) << i;
+    }
+    std::remove(path.c_str());
+}
+
+TEST(JournalPipelineReal, KillNineNeverLosesCommandsReportedDurable) {
+    const auto cmds = gc_commands(11, 100000);
+    for (int round = 0; round < 10; ++round) {
+        const std::string path = "/tmp/apex_jp_k_" + std::to_string(::getpid()) + ".journal";
+        std::remove(path.c_str());
+        int pfd[2];
+        ASSERT_EQ(::pipe(pfd), 0);
+        const pid_t pid = ::fork();
+        ASSERT_GE(pid, 0);
+        if (pid == 0) {
+            ::close(pfd[0]);
+            persistence::JournalWriter j;
+            if (!j.open(path, persistence::SyncMode::Buffered)) _exit(2);
+            auto pipe = std::make_unique<JPipe>(j);
+            pipe->start();
+            uint64_t reported = 0;
+            size_t i = 0;
+            for (;;) {
+                if (i < cmds.size()) {
+                    const auto r = pipe->submit(cmds[i].jtype, cmds[i].payload.data(), cmds[i].payload.size());
+                    if (r.status == JPipe::Submit::Queued) ++i;
+                    else if (r.status == JPipe::Submit::Full) std::this_thread::yield();
+                    else _exit(3);
+                } else {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+                }
+                const uint64_t d = pipe->durable();
+                if (d > reported) {
+                    reported = d;
+                    if (::write(pfd[1], &d, sizeof d) != static_cast<ssize_t>(sizeof d)) _exit(4);
+                }
+            }
+        }
+        ::close(pfd[1]);
+        const uint64_t target = 300 + static_cast<uint64_t>(round) * 2500;
+        uint64_t last = 0, v = 0;
+        while (last < target && ::read(pfd[0], &v, sizeof v) == static_cast<ssize_t>(sizeof v)) last = v;
+        ASSERT_GE(last, target) << "round " << round << ": child stopped reporting early";
+        ::kill(pid, SIGKILL);
+        int st = 0;
+        ::waitpid(pid, &st, 0);
+        while (::read(pfd[0], &v, sizeof v) == static_cast<ssize_t>(sizeof v)) last = v;  // reports already in the pipe
+        ::close(pfd[0]);
+
+        const auto r = persistence::read_journal(path);
+        EXPECT_TRUE(r.status == persistence::RecoveryStatus::Clean || r.status == persistence::RecoveryStatus::TruncatedTail)
+            << "round " << round << " status " << static_cast<int>(r.status);
+        ASSERT_GE(r.records.size(), last) << "round " << round << ": child reported " << last << " durable, journal has "
+                                          << r.records.size();
+        for (size_t i = 0; i < last; ++i) {
+            ASSERT_EQ(r.records[i].type, cmds[i].jtype) << "round " << round << " record " << i;
+            ASSERT_EQ(r.records[i].payload, cmds[i].payload) << "round " << round << " record " << i;
+        }
+        std::remove(path.c_str());
+    }
+}
