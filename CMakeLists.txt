@@ -17,6 +17,7 @@ add_library(apex_core
     src/replay/replay_engine.cpp
     src/analytics/market_snapshot.cpp
     src/analytics/snapshot_csv.cpp
+    src/persistence/journal.cpp
 )
 target_include_directories(apex_core PUBLIC include)
 target_compile_options(apex_core PRIVATE ${APEX_WARNINGS})
@@ -74,6 +75,7 @@ if(APEX_BUILD_TESTS)
         tests/unit/market_snapshot_test.cpp
         tests/unit/snapshot_csv_test.cpp
         tests/fuzz/itch_random_bytes_test.cpp
+        tests/recovery/journal_test.cpp
     )
     target_include_directories(apex_tests PRIVATE tests)
     target_link_libraries(apex_tests PRIVATE apex_core GTest::gtest_main)
