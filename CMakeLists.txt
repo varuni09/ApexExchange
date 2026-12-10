@@ -90,6 +90,7 @@ if(APEX_BUILD_TESTS)
         tests/integration/server_test.cpp
         tests/integration/server_pipeline_test.cpp
         tests/integration/server_disconnect_test.cpp
+        tests/integration/server_slow_consumer_test.cpp
     )
     target_include_directories(apex_tests PRIVATE tests)
     target_link_libraries(apex_tests PRIVATE apex_core GTest::gtest_main)
