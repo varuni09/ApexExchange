@@ -194,3 +194,22 @@ TEST(MdSession, UdpRecoveryViaHeartbeatAndRetransmitRequests) {
     EXPECT_TRUE(sub.complete());
     EXPECT_EQ(sub.next_expected(), kMsgs + 1);
 }
+
+TEST(MdSession, SubscriberTreatsOverflowingSequenceRangeAsBadAndKeepsState) {
+    Subscriber sub;
+    const uint8_t p = 7;
+    std::vector<uint8_t> d;
+    ASSERT_TRUE(md_encode(UINT64_MAX, 1, &p, 1, d));  // first_seq + count overflows uint64
+    const SubEvent ev = sub.on_datagram(d.data(), d.size());
+    EXPECT_EQ(ev.kind, SubKind::Bad);
+    EXPECT_FALSE(ev.deliver);
+    EXPECT_EQ(sub.next_expected(), 1u);
+    EXPECT_TRUE(sub.complete());
+    EXPECT_TRUE(sub.outstanding().empty());  // no retransmit request is triggered
+
+    // A normal packet afterwards is still accepted.
+    std::vector<uint8_t> ok;
+    ASSERT_TRUE(md_encode(1, 1, &p, 1, ok));
+    EXPECT_TRUE(sub.on_datagram(ok.data(), ok.size()).deliver);
+    EXPECT_EQ(sub.next_expected(), 2u);
+}
