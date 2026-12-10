@@ -147,3 +147,40 @@ TEST(Journal, SurvivesKill9DuringAppends) {
         std::remove(path.c_str());
     }
 }
+// Append this to the END of tests/recovery/journal_test.cpp (inside the same namespace / using-declarations
+// as the existing tests there). It uses only names that appear in your existing
+// CorruptionInMiddleIsDetectedNotSkipped test. It prints a table and asserts nothing.
+//
+// Run:  ./build/apex_tests --gtest_also_run_disabled_tests --gtest_filter='Journal.DISABLED_Diagnose*'
+
+TEST(Journal, DISABLED_DiagnoseSingleByteFlipsInMiddleRecord) {
+    static const char* const kNames[] = {"Clean",       "TruncatedTail", "CorruptMiddle",
+                                         "SequenceGap", "BadHeader",     "IoError"};
+    // write_n(w, 4) writes 4 records with 8-byte payloads (see the offset arithmetic in the test above).
+    const std::uint64_t record_size = kRecordHeaderSize + 8 + kRecordTrailerSize;
+    const std::uint64_t record2_start = kFileHeaderSize + record_size;
+
+    for (std::uint64_t off = 0; off < record_size; ++off) {
+        auto path = tmp_path("diag");
+        std::remove(path.c_str());
+        {
+            JournalWriter w;
+            ASSERT_TRUE(w.open(path, SyncMode::Buffered));
+            write_n(w, 4);
+        }
+        {
+            std::fstream f(path, std::ios::in | std::ios::out | std::ios::binary);
+            char c = 0;
+            f.seekg(static_cast<std::streamoff>(record2_start + off));
+            f.read(&c, 1);
+            c = static_cast<char>(c ^ 0xFF);
+            f.seekp(static_cast<std::streamoff>(record2_start + off));
+            f.write(&c, 1);
+        }
+        const auto r = read_journal(path);
+        std::printf("byte %2llu of record 2: %-14s records=%zu\n",
+                    static_cast<unsigned long long>(off), kNames[static_cast<int>(r.status)],
+                    r.records.size());
+        std::remove(path.c_str());
+    }
+}

@@ -1,0 +1,114 @@
+# Reliability: what is guaranteed, what is tested, what is not
+
+Status as of 2026-12-10. Every row cites test names. "Tested" means a test exercises the scenario
+and its name states the guarantee; it does NOT mean the guarantee is proven in general.
+Each row marked VERIFY was written from the test name alone and should be checked against
+the test body (see the checklist at the end).
+
+## Definitions
+
+| Term | Meaning here |
+|---|---|
+| In-memory | Applied to the order book only. Lost on any crash. |
+| Buffered write | `write()` returned: bytes are in the OS page cache. Survives a process crash (even `kill -9`), not a power loss. |
+| Durable write | `fdatasync()` returned success for those bytes. |
+| Acknowledged | The server has sent the client an ack for the command. |
+| Recoverable | Recovery (journal replay, with snapshot if present) rebuilds the command's effect. |
+
+Server modes and when the ack is sent (fill in from `apps/exchange_server/main.cpp`):
+
+| Mode | Ack sent when | Source |
+|---|---|---|
+| `--group-commit` | After one `fdatasync` per connection read cycle, issued before the replies are flushed to the socket. If the sync fails the connection is closed with no ack (`server.cpp:201-205`) | `GroupCommit.AckImpliesCommandIsInJournalFileAndFewSyncs` |
+| `--pipeline` | Responses are held in a FIFO and released only when `durable()` covers the latest accepted command (`server.hpp:20-26`) | `ServerPipeline.AcksOnlyAfterDurableAndJournalMatches` |
+| `--sync-every N` | After `write()` only. `fdatasync` runs every Nth command (`server.cpp:121-124`) and nothing syncs before the flush (`server.cpp:201` applies only in group-commit mode), so **up to N-1 acked commands are buffered, not durable**. Safe against `kill -9`, not against power loss | read from code; no test |
+| default (no flag) | After `write()` only. No `fdatasync` appears anywhere in this path, so no acked command is durable against power loss (read from the code; confirm in `main.cpp`) | read from code; no test |
+
+## What can be lost, by failure type
+
+| Failure | Acknowledged commands | Un-acknowledged commands | Evidence |
+|---|---|---|---|
+| Process crash (`kill -9`) | None lost (written before ack) in the modes tested | May or may not survive; recovery can contain MORE than was acked (e.g. acked=69155, recovered=69411) | kill -9 tests, `scripts/kill9_server_test.sh` (10 rounds, 0 failures) |
+| Power loss or OS crash | **Not claimed. Untested.** From the code: `--pipeline` and `--group-commit` aim to lose none; `--sync-every N` can lose up to N-1; the default mode can lose everything since the last sync | Lost | none: `kill -9` leaves the page cache intact, so it cannot show that `fdatasync` works; WSL2's virtual disk adds more uncertainty |
+| Torn last journal record | Unaffected (the record was complete before the ack) | Partial record discarded; sequence continues | `Journal.TruncatedTailAtEveryCutPoint`, `ReopenTruncatesTornTailAndContinuesSequence` |
+| Corruption in the middle of the journal | **Fail-stop.** `read_journal` returns the valid prefix with `CorruptMiddle`, recovery refuses to start (`recovery.hpp:29` accepts only `Clean` and `TruncatedTail`), and the writer refuses to open the file. Nothing is deleted; an operator must decide. Everything after the damage is unrecoverable by the software | Same: everything after the damage | `Journal.CorruptionInMiddleIsDetectedNotSkipped` (`journal_test.cpp:88`) |
+| Journal write or sync error | Commands after the failure are never reported durable | Not durable | `JournalPipeline.AppendFailureStopsAndOnlyEarlierBatchesAreDurable`, `SyncFailureStopsAndNothingAfterItIsDurable` (injected failures only) |
+| UDP market-data loss, duplication, reorder | n/a (not part of order flow) | Repaired from retransmit history; beyond it, reported incomplete | `MdUdp.*`, `MdSession.*`, `GapDetector.*` |
+
+## Scenario matrix
+
+Status: **Tested** / **Partial** / **Untested**.
+
+### A. Bad input
+
+| # | Scenario | Behaviour | Evidence | Status | Gap |
+|---|---|---|---|---|---|
+| 1 | Invalid order (zero quantity, bad price, id 0, market order with a price) | Rejected, book unchanged | `OrderValidation.*`, `OrderBookTest.RejectsInvalidOrder`, `Server.InvalidOrderIsAcceptedAsFrameButRejectedByEngine` | Tested | |
+| 2 | Duplicate order id | Rejected while the id is active | `OrderBookTest.RejectsDuplicateActiveId`, differential tests | Tested | Ids of filled or restarted sessions can be reused (documented limitation) |
+| 3 | Malformed ITCH message (wrong length, unknown type, bad side, empty) | Rejected with a specific error, output unchanged | `ItchParse.Rejects*`, `ItchParse.FailedParseLeavesOutputUnchanged`, `ItchFuzz.*` | Tested | Random bytes only, not coverage-guided fuzzing |
+| 4 | Truncated ITCH file | Reported as truncated, not as a clean end | `FrameReader.TruncatedBody`, `TruncatedLengthPrefix` | Tested | |
+| 5 | Replay event that contradicts the book | Counted as an anomaly, book unchanged | `ReplayOrderBookTest.RejectsInvalidOperations`, `ReplayEngineTest.CountsRejectedEvents` | Tested | |
+| 6 | Malformed TCP frame or payload | Bad header closes only that connection; bad payload or unknown type is rejected and the connection survives | `Wire.DecoderRejectsBadLengths`, `Server.BadFrameHeaderClosesThatConnectionOnly`, `Server.MalformedPayloadAndUnknownTypeAreRejectedConnectionSurvives`, `Server.FrameSentOneByteAtATime` | Tested | |
+| 7 | Malformed UDP market-data packet | Rejected | `MdFeedCodec.RejectsBadInput`, `MdControl.RoundTripAndValidation`, `MdSession.SubscriberRejectsGarbage` | Tested | |
+
+### B. Market-data sequence faults
+
+| # | Scenario | Behaviour | Evidence | Status | Gap |
+|---|---|---|---|---|---|
+| 8 | Lost, duplicated, reordered packets | Gaps detected and filled by retransmit request; duplicates ignored | `GapDetector.*`, `MdUdp.LossDuplicationReorderThenRetransmitConverges`, `MdSession.UdpRecoveryViaHeartbeatAndRetransmitRequests`, `SubscriberLearnsLostTailFromHeartbeat` | Tested | Loopback with injected faults, not a real network |
+| 9 | Retransmit history evicted | Publisher reports "incomplete" | `MdSession.PublisherEvictionReportsIncomplete` | Partial | What the subscriber does next (snapshot resync?) is untested |
+| 10 | Sequence-number wraparound, subscriber joining late | none | no test | Untested | |
+
+### C. Journal and recovery
+
+| # | Scenario | Behaviour | Evidence | Status | Gap |
+|---|---|---|---|---|---|
+| 11 | Journal truncated at any byte | Torn tail dropped, exact prefix state recovered | `Journal.TruncatedTailAtEveryCutPoint`, `ReplayRecovery.TornJournalRecoversExactPrefixState` | Tested | |
+| 12 | Corruption in the middle (payload or CRC bytes) | `CorruptMiddle`: recovery and the writer both refuse (fail-stop). Reader returns only the records before the damage | `Journal.CorruptionInMiddleIsDetectedNotSkipped`: one byte flipped in record 2 of 4 gives `CorruptMiddle`, 1 record, `open()` false | Partial | One corruption case. A corrupted FINAL record is classified `TruncatedTail` (`journal.cpp:67`) and dropped silently, which is indistinguishable from a torn write |
+| 12b | Corruption of a record's LENGTH field | **SUSPECTED weakness, not yet demonstrated.** A corrupted length that points past the end of the file returns `TruncatedTail` (`journal.cpp:62`), and so does a length above `kMaxPayload` when fewer than header+max-payload+trailer bytes remain (`journal.cpp:57-59`). Recovery accepts `TruncatedTail` (`recovery.hpp:29`), so such damage in the middle of a file could be treated as a normal torn tail and the later records dropped without an error. Whether `JournalWriter::open` then truncates the file on reopen (see `Journal.ReopenTruncatesTornTailAndContinuesSequence`) would make it permanent | none | Untested | Run the diagnostic test below, then decide whether the format needs a header checksum |
+| 13 | Bad journal header | Rejected | `Journal.BadHeader` | Tested | |
+| 14 | Snapshot missing, corrupt, truncated or ahead of the journal | Fall back to full replay, or reject if ahead | `SnapshotRecovery.*` | Tested | |
+| 15 | Crash while a snapshot is being written | Temp file, `fdatasync`, `rename` into place, then `fsync` of the directory (`snapshot.cpp`). A crash leaves the old snapshot or the new one, never a partial one (by design, read from the code) | `SnapshotRecovery.TruncatedSnapshotIsCorrupt` (reading only) | Partial | No test kills the process during a write. The directory `fsync` result is ignored. A stale `.tmp` file may remain after a crash (harmless: it is truncated on the next write) |
+| 16 | Recovery reproduces the original state | Same book and trades | `ReplayRecovery.FullJournalReproducesBookAndTrades`, `Server.JournaledSessionRecoversToSameBook`, `SnapshotRecovery.SnapshotPlusTailEqualsOriginal` | Tested | |
+
+### D. Crashes and durability
+
+| # | Scenario | Behaviour | Evidence | Status | Gap |
+|---|---|---|---|---|---|
+| 17 | `kill -9` during journal appends | File stays valid | `Journal.SurvivesKill9DuringAppends` | Tested | |
+| 18 | `kill -9` of the server | Every acked command is in the journal | `GroupCommit.KillNineAfterAckNeverLosesAckedCommands`, `JournalPipelineReal.KillNineNeverLosesCommandsReportedDurable`, `kill9_server_test.sh` | Tested | Process crash only |
+| 19 | Power loss, OS crash | none | no test | Untested | See "What can be lost" |
+| 20 | Journal append or sync failure | Pipeline stops; nothing after the failure is durable | `JournalPipeline.AppendFailure...`, `SyncFailure...` | Partial | Injected sink failures only; no real failing disk (ENOSPC, EFBIG). At server level (no test by name): direct mode does not apply the command and drops the client; pipeline mode withholds acks and `run()` returns with `error()` set |
+| 21 | Ack before durable | Never | `ServerPipeline.AcksOnlyAfterDurableAndJournalMatches`, `GroupCommit.AckImpliesCommandIsInJournalFileAndFewSyncs` | Tested | `--sync-every` mode: check |
+
+### E. Overload and connections
+
+| # | Scenario | Behaviour | Evidence | Status | Gap |
+|---|---|---|---|---|---|
+| 22 | Journal queue full | Backpressure, no loss. The server replies Reject (reason 3); the command is neither applied nor journaled (`server.hpp:27`, `server.cpp:134,160`) | `JournalPipeline.FullIsBackpressureNotLoss`, `TooLargeRejectedWithoutConsumingTicket`, `SpscQueue.FullPushLeavesValueIntact` | Partial | Implemented, but a keyword search of `tests/` finds only pipeline and queue tests, no server-level one |
+| 23 | Client disconnects mid-frame or mid-reply | none | no test | Untested | |
+| 24 | Client that never reads replies | Server disconnects a client whose unsent output exceeds 1 MiB (`server.hpp`, class comment) | no test | Partial | Implemented, untested. Check the limit with a test that sends and never reads |
+| 25 | Connection or file-descriptor exhaustion | none | no test | Untested | |
+| 26 | High-volume burst | Trade count matches the in-process book | experiments 008 and 009 (200,000 commands at window 1024) | Partial | A benchmark check, not an assertion in a test |
+
+### F. Concurrency
+
+| # | Scenario | Behaviour | Evidence | Status | Gap |
+|---|---|---|---|---|---|
+| 27 | SPSC queue under two threads | Order and sum preserved, wraparound correct | `SpscQueue.TwoThreadStressPreservesOrderAndSum`, `WrapAroundManyTimes` | Tested | ThreadSanitizer runs locally only (`build-tsan`). CI runs AddressSanitizer and UBSan, not TSan |
+
+## Tests to write next (Phase 7b), best value first
+
+1. **Server-level queue-full reject (row 22).** Run the server with a tiny queue, flood it, and assert: a reject reply is sent, no ack for the rejected command, and the command is not in the journal.
+2. **Real write failure (row 20).** Set `setrlimit(RLIMIT_FSIZE)` small and ignore `SIGXFSZ`: `write()` then fails with `EFBIG` without needing root. Assert the pipeline stops and acks stop.
+3. **Client disconnect mid-frame and a non-reading client (rows 23, 24).** Assert the server survives, other clients are unaffected, and no partial command reaches the book.
+4. **Bit-flip property test on the journal (row 12).** For every byte of a small journal, flip it and assert that recovery either reports an error or returns an exact prefix, and never silently produces a different valid state.
+5. **Interrupted snapshot write (row 15).** Kill the process during a snapshot write; assert recovery uses the previous snapshot or a full replay.
+6. **UDP wraparound and late join (row 10).**
+7. **Power loss (row 19).** Cannot be tested honestly under WSL2. Either state "untested" in the README or try a QEMU VM that is killed abruptly.
+
+## Still to check
+
+1. Run the flip diagnostic (`journal_flip_diagnostic.txt`): which single-byte flips in a middle record are reported as `CorruptMiddle` and which as `TruncatedTail`? Any `TruncatedTail` row on a record that is followed by intact records confirms row 12b.
+2. If 12b is confirmed: check what `JournalWriter::open` does with a `TruncatedTail` file (does it truncate?), then choose a fix (for example a separate checksum over the record header, so that damage to the header can be told apart from a torn write). That is a journal-format change and needs a version bump and migration tests.
+3. Confirm in `apps/exchange_server/main.cpp` that the default mode never calls `sync`.
