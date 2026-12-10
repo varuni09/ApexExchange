@@ -16,3 +16,8 @@
 Experiment 005: the `std::pmr` pool was ~28% slower than glibc malloc on this workload.
 Hypothesis (not measured): glibc's per-thread cache already makes small alloc/free cheap, and the
 pmr resource adds virtual calls. To verify with `perf stat` / `perf record` before believing it.
+
+## 2026-12-10 — The pool idea worked; the std::pmr implementation didn't
+Same workload: pmr pool 28% slower than malloc (005), simple non-virtual free-list pool 25% faster (006).
+So "pool allocators are slow" was the wrong conclusion from 005. Cause of the difference not yet isolated.
+New puzzle: p99.9 about 90% worse with the free-list pool. Hypothesis (untested): page faults on fresh chunks.

@@ -101,3 +101,27 @@ Change: run time +27.8% (slower), throughput -21.8%. About 13 ns slower per oper
 | pooled | 90 | 244.5 | 378 | 678.5 | 8,114,639 |
 
 Result: the pool is slower on every metric. Default stays standard allocation.
+
+---
+
+## Experiment 006 — non-virtual free-list node pool
+
+Environment: as Baseline 1 (i5-1334U, WSL2, Ubuntu 24.04, g++ 13.3.0, Release). Date: 2026-12-10.
+Details: `docs/experiments/006-free-list-pool.md`. Raw output: `docs/benchmarks/raw/`.
+
+### Google Benchmark (10 interleaved repetitions, 100,000 ops; CVs 0.9-1.1%)
+| Variant | Time (median) | Items/s (median) |
+|---|---|---|
+| standard (malloc) | 4.84 ms | 20.57 M |
+| pooled (`std::pmr`) | 6.25 ms | 16.00 M |
+| free-list pool | 3.63 ms | 27.48 M |
+
+Free-list vs malloc: run time -25.0%, throughput +33.6%.
+
+### Latency tool (clean batches, 10 runs per variant, median)
+| Variant | p50 | p95 | p99 | p99.9 | ops/s |
+|---|---|---|---|---|---|
+| malloc | 71 | 188.5 | 299.5 | 552 | 9,882,745 |
+| free-list | 59.5 | 155.5 | 260.5 | 1,046 | 10,832,993 |
+
+p50 -16%, p95 -17.5%, p99 -13%, p99.9 +89.5% (cause untested).

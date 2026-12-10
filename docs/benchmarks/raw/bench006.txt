@@ -1,0 +1,54 @@
+2026-12-10T05:08:15+00:00
+Running ./build/apex_benchmarks
+Run on (12 X 2496 MHz CPU s)
+CPU Caches:
+  L1 Data 48 KiB (x6)
+  L1 Instruction 32 KiB (x6)
+  L2 Unified 1280 KiB (x6)
+  L3 Unified 12288 KiB (x1)
+Load Average: 0.69, 0.27, 0.15
+-------------------------------------------------------------------------------------------------
+Benchmark                                       Time             CPU   Iterations UserCounters...
+-------------------------------------------------------------------------------------------------
+BM_Nodes_FreeList/100000/100000              3.59 ms         3.59 ms          194 items_per_second=27.8656M/s
+BM_Nodes_FreeList/100000/100000              3.64 ms         3.64 ms          194 items_per_second=27.486M/s
+BM_Nodes_FreeList/100000/100000              3.60 ms         3.60 ms          194 items_per_second=27.7772M/s
+BM_Nodes_FreeList/100000/100000              3.66 ms         3.66 ms          194 items_per_second=27.3212M/s
+BM_Nodes_FreeList/100000/100000              3.58 ms         3.58 ms          194 items_per_second=27.9214M/s
+BM_Nodes_FreeList/100000/100000              3.64 ms         3.64 ms          194 items_per_second=27.4745M/s
+BM_Nodes_FreeList/100000/100000              3.67 ms         3.67 ms          194 items_per_second=27.234M/s
+BM_Nodes_FreeList/100000/100000              3.59 ms         3.61 ms          194 items_per_second=27.7117M/s
+BM_Nodes_FreeList/100000/100000              3.64 ms         3.67 ms          194 items_per_second=27.269M/s
+BM_Nodes_FreeList/100000/100000              3.62 ms         3.64 ms          194 items_per_second=27.4415M/s
+BM_Nodes_FreeList/100000/100000_mean         3.62 ms         3.63 ms           10 items_per_second=27.5502M/s
+BM_Nodes_FreeList/100000/100000_median       3.63 ms         3.64 ms           10 items_per_second=27.4803M/s
+BM_Nodes_FreeList/100000/100000_stddev      0.033 ms        0.033 ms           10 items_per_second=251.237k/s
+BM_Nodes_FreeList/100000/100000_cv           0.90 %          0.91 %            10 items_per_second=0.91%
+BM_Nodes_Pooled/100000/100000                6.25 ms         6.25 ms          111 items_per_second=16.0104M/s
+BM_Nodes_Pooled/100000/100000                6.17 ms         6.17 ms          111 items_per_second=16.2138M/s
+BM_Nodes_Pooled/100000/100000                6.25 ms         6.25 ms          111 items_per_second=15.9903M/s
+BM_Nodes_Pooled/100000/100000                6.26 ms         6.27 ms          111 items_per_second=15.9407M/s
+BM_Nodes_Pooled/100000/100000                6.34 ms         6.34 ms          111 items_per_second=15.7661M/s
+BM_Nodes_Pooled/100000/100000                6.23 ms         6.23 ms          111 items_per_second=16.0414M/s
+BM_Nodes_Pooled/100000/100000                6.21 ms         6.21 ms          111 items_per_second=16.1075M/s
+BM_Nodes_Pooled/100000/100000                6.20 ms         6.23 ms          111 items_per_second=16.042M/s
+BM_Nodes_Pooled/100000/100000                6.31 ms         6.33 ms          111 items_per_second=15.7893M/s
+BM_Nodes_Pooled/100000/100000                6.33 ms         6.36 ms          111 items_per_second=15.7245M/s
+BM_Nodes_Pooled/100000/100000_mean           6.25 ms         6.27 ms           10 items_per_second=15.9626M/s
+BM_Nodes_Pooled/100000/100000_median         6.25 ms         6.25 ms           10 items_per_second=16.0004M/s
+BM_Nodes_Pooled/100000/100000_stddev        0.058 ms        0.062 ms           10 items_per_second=158.269k/s
+BM_Nodes_Pooled/100000/100000_cv             0.92 %          0.99 %            10 items_per_second=0.99%
+BM_Nodes_Standard/100000/100000              4.74 ms         4.74 ms          134 items_per_second=21.1099M/s
+BM_Nodes_Standard/100000/100000              4.86 ms         4.87 ms          134 items_per_second=20.5509M/s
+BM_Nodes_Standard/100000/100000              4.89 ms         4.89 ms          134 items_per_second=20.4475M/s
+BM_Nodes_Standard/100000/100000              4.85 ms         4.85 ms          134 items_per_second=20.6287M/s
+BM_Nodes_Standard/100000/100000              4.79 ms         4.80 ms          134 items_per_second=20.8518M/s
+BM_Nodes_Standard/100000/100000              4.76 ms         4.76 ms          134 items_per_second=20.9954M/s
+BM_Nodes_Standard/100000/100000              4.88 ms         4.88 ms          134 items_per_second=20.4768M/s
+BM_Nodes_Standard/100000/100000              4.83 ms         4.86 ms          134 items_per_second=20.5896M/s
+BM_Nodes_Standard/100000/100000              4.84 ms         4.86 ms          134 items_per_second=20.5589M/s
+BM_Nodes_Standard/100000/100000              4.89 ms         4.90 ms          134 items_per_second=20.3875M/s
+BM_Nodes_Standard/100000/100000_mean         4.83 ms         4.84 ms           10 items_per_second=20.6597M/s
+BM_Nodes_Standard/100000/100000_median       4.84 ms         4.86 ms           10 items_per_second=20.5742M/s
+BM_Nodes_Standard/100000/100000_stddev      0.054 ms        0.057 ms           10 items_per_second=243.297k/s
+BM_Nodes_Standard/100000/100000_cv           1.12 %          1.17 %            10 items_per_second=1.18%
