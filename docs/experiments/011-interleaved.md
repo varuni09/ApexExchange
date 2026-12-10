@@ -21,7 +21,7 @@ scripts/bench_interleaved.sh, REPS=8, same client, workload and seed (200,000 co
 
 Ratio of medians: 1.43x at window 64, 0.999x at window 1024.
 
-**Pre-registration lapse:** the hypotheses above were committed (4830195) after the benchmark had run (raw data produced before b434c8c was pushed), and I had already seen the 008/009 reruns. They are not blind predictions.
+**Pre-registration lapse:** the hypotheses above were committed (4830195) after the benchmark had run (the benchmark ran at 14:21 UTC on commit b434c8c; the raw data was committed in e67c02d), and I had already seen the 008/009 reruns. They are not blind predictions.
 
 ## Were the hypotheses right
 - H1: half right. The ratio (1.43x) is inside the predicted 1.2-1.5x, but the ranges overlap (group-commit 21,009-36,066, pipeline 32,307-39,486), so "non-overlapping" is false. The window 64 advantage is likely, not established.
