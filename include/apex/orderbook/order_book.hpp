@@ -55,6 +55,11 @@ void print_trade(std::ostream& out, const Trade& trade);
 //  - No self-trade prevention yet.
 class OrderBook {
 public:
+    // `expected_orders` is a capacity hint: the id index is sized up front for that many
+    // simultaneously resting orders, so it does not have to rehash while growing.
+    // It never limits the book; 0 (the default) means "grow on demand".
+    explicit OrderBook(std::size_t expected_orders = 0);
+
     SubmitResult submit(const Order& order);
     bool cancel(std::uint64_t order_id);
 

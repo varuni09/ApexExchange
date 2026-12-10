@@ -35,11 +35,12 @@ std::vector<Operation> make_operations(std::uint64_t seed, std::size_t count) {
 // prices within +/-20 ticks of $100.00 so many orders cross and trade).
 void BM_MixedWorkload(benchmark::State& state) {
     const auto count = static_cast<std::size_t>(state.range(0));
+    const auto capacity = static_cast<std::size_t>(state.range(1));  // index capacity hint
     const std::vector<Operation> ops = make_operations(42, count);
 
     for (auto _ : state) {
         state.PauseTiming();
-        OrderBook book;  // fresh book each iteration; construction not timed
+        OrderBook book(capacity);  // fresh book each iteration; construction not timed
         state.ResumeTiming();
 
         for (const Operation& op : ops) {
@@ -54,12 +55,13 @@ void BM_MixedWorkload(benchmark::State& state) {
     }
     state.SetItemsProcessed(static_cast<std::int64_t>(state.iterations() * count));
 }
-BENCHMARK(BM_MixedWorkload)->Arg(100'000)->Unit(benchmark::kMillisecond);
+BENCHMARK(BM_MixedWorkload)->Args({100'000, 0})->Args({100'000, 100'000})->Unit(benchmark::kMillisecond);
 
 // Insert-only: limit orders that never cross (bids below $100, asks above),
 // so this isolates the cost of resting an order in the book.
 void BM_RestNonCrossing(benchmark::State& state) {
     const auto count = static_cast<std::size_t>(state.range(0));
+    const auto capacity = static_cast<std::size_t>(state.range(1));  // index capacity hint
     std::vector<Order> orders;
     orders.reserve(count);
     for (std::size_t i = 0; i < count; ++i) {
@@ -76,7 +78,7 @@ void BM_RestNonCrossing(benchmark::State& state) {
 
     for (auto _ : state) {
         state.PauseTiming();
-        OrderBook book;
+        OrderBook book(capacity);
         state.ResumeTiming();
         for (const Order& order : orders) {
             auto result = book.submit(order);
@@ -85,7 +87,7 @@ void BM_RestNonCrossing(benchmark::State& state) {
     }
     state.SetItemsProcessed(static_cast<std::int64_t>(state.iterations() * count));
 }
-BENCHMARK(BM_RestNonCrossing)->Arg(100'000)->Unit(benchmark::kMillisecond);
+BENCHMARK(BM_RestNonCrossing)->Args({100'000, 0})->Args({100'000, 100'000})->Unit(benchmark::kMillisecond);
 
 // Cancel-only: fill a book with resting orders (not timed), then cancel them all.
 void BM_CancelAll(benchmark::State& state) {

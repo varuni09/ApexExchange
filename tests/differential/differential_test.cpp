@@ -19,10 +19,10 @@ struct RunStats {
 
 // Runs one seed through both engines. Stops at the FIRST difference so the
 // failure message points at the exact operation that diverged.
-void run_seed(std::uint64_t seed, int operation_count, RunStats& stats) {
+void run_seed(std::uint64_t seed, int operation_count, std::size_t capacity, RunStats& stats) {
     SCOPED_TRACE("seed = " + std::to_string(seed));
 
-    OrderBook book;
+    OrderBook book(capacity);
     ReferenceEngine reference;
     testing::RandomOperations generator(seed);
 
@@ -65,7 +65,10 @@ TEST(Differential, OrderBookMatchesReferenceEngine) {
 
     RunStats stats;
     for (std::uint64_t seed = 1; seed <= kSeeds; ++seed) {
-        run_seed(seed, kOperationsPerSeed, stats);
+        // The capacity hint is a performance setting only: behaviour must be identical
+        // whether the index starts empty, tiny, or oversized.
+        constexpr std::size_t kCapacities[] = {0, 8, 100'000};
+        run_seed(seed, kOperationsPerSeed, kCapacities[seed % 3], stats);
         if (HasFatalFailure()) {
             return;  // stop at the first failing seed
         }

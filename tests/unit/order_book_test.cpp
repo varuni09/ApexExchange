@@ -25,6 +25,16 @@ protected:
     OrderBook book;
 };
 
+TEST(OrderBookCapacity, HintDoesNotLimitTheBook) {
+    OrderBook small(2);  // hint far smaller than what we insert
+    for (std::uint64_t id = 1; id <= 1000; ++id) {
+        const auto r = small.submit(buy(id, 900'000 - static_cast<std::int64_t>(id), 10));
+        ASSERT_EQ(r.status, SubmitStatus::Accepted);
+    }
+    EXPECT_EQ(small.order_count(), 1000u);
+    EXPECT_TRUE(small.check_invariants());
+}
+
 TEST_F(OrderBookTest, EmptyBookHasNoPrices) {
     EXPECT_FALSE(book.best_bid().has_value());
     EXPECT_FALSE(book.best_ask().has_value());

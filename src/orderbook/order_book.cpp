@@ -67,6 +67,10 @@ void match_against(SideMap& book_side, Index& index, Order& incoming,
 
 }  // namespace
 
+OrderBook::OrderBook(std::size_t expected_orders) {
+    index_.reserve(expected_orders);  // reserve(0) is a no-op
+}
+
 SubmitResult OrderBook::submit(const Order& order) {
     SubmitResult result;
 
