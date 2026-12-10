@@ -59,13 +59,55 @@ up and keeps freed nodes. Confidence: 60% that peak memory is within 20% of the 
   no calls to `operator new` per operation: only pool chunk requests).
 
 ## Results
-(to be filled after measuring)
+Measured on the machine described in Method (i5-1334U, WSL2, g++ 13.3, Release), idle
+(load average 0.26 at the start). One session: benchmark first, then the latency tool.
+
+### Google Benchmark (`BM_Nodes_Standard` vs `BM_Nodes_Pooled`, 10 interleaved repetitions each)
+| Variant | Time per 100,000 ops (median) | Items/s (median) | CV (time) |
+|---|---|---|---|
+| standard (malloc) | 4.71 ms | 21.26 M | 1.91% |
+| pooled (`std::pmr` pool) | 6.02 ms | 16.63 M | 1.71% |
+
+Change: **run time +27.8% (slower), throughput -21.8%.** Means: 4.71 ms vs 6.05 ms (+28.5%).
+Per operation: 47.1 ns vs 60.2 ns, about 13 ns slower. Both CVs are under 2%, so the session is
+valid under the Method rule (discard above 5%). The fastest pooled repetition (5.94 ms) is far
+above the standard mean (4.71 ms, standard deviation 0.09 ms). Raw output: `docs/benchmarks/raw/bench005.txt`.
+
+### Latency tool (10 runs per variant, batches ordered standard, pooled, standard, pooled)
+| Median of 10 runs (ns) | p50 | p95 | p99 | p99.9 | ops/s |
+|---|---|---|---|---|---|
+| standard | 71 | 192 | 307 | 580 | 9,721,146 |
+| pooled | 90 | 244.5 | 378 | 678.5 | 8,114,639 |
+| change | +26.8% | +27.3% | +23.1% | +17.0% | -16.5% |
+
+Run ranges: p50 standard 70-73 vs pooled 87-93 (no overlap); ops/s standard 9.04-10.17 M vs
+pooled 7.60-8.66 M (no overlap). The p95, p99 and p99.9 ranges overlap, so the larger p50 and
+throughput gaps are the firmer evidence. Every run produced 656,705 trades.
+Ordering effect: pooled p50 was 87-89 in batch 2 and 91-93 in batch 4, while standard p50 was 71
+in both batches. The pooled variant got slower during the session; the cause was not investigated.
+It does not change the conclusion, since the pooled variant's best batch (87 ns) is above
+the standard variant's worst p50 (73 ns). Raw output: `docs/benchmarks/raw/latency005.txt`.
+
 
 ## Were the hypotheses right?
 (to be filled after measuring)
 
 ## Conclusion and next step
-(to be filled after measuring)
+Keep standard allocation as the default. The `std::pmr` pool made this workload about 28%
+slower in the Google Benchmark (CV under 2% on both sides), and the latency tool agrees in
+direction (+17% to +27% across percentiles, -16.5% ops/s). That is about 13 ns more per operation.
+
+The cause was not measured. Untested candidates: virtual dispatch through `memory_resource`,
+pool chunk growth, lost locality, per-allocation bookkeeping. `perf` was not available in this
+WSL2 setup, so no hardware counters were collected.
+
+Next: Experiment 006, a non-virtual fixed-size free-list pool, to test whether the pool idea
+itself or the `std::pmr` implementation is the problem.
+
 
 ## Limitations
-(to be filled after measuring)
+- One workload, one machine (WSL2, no CPU pinning), one seed (42).
+- One Google Benchmark session; latency figures are medians of 10 runs per variant.
+- No allocation counts and no hardware counters (no `perf`), so the cause of the slowdown is unknown.
+- The pooled variant drifted slower within the session (see Results).
+
