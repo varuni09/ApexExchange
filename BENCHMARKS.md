@@ -77,3 +77,5 @@ Every run produced exactly 656,705 trades (deterministic for the same input).
 - Only 3 Google Benchmark repetitions and 5 latency runs.
 - Single synthetic workload with a small, tightly clustered book; real market data
   (Phase 4) may behave very differently.
+> **Benchmark names changed after Phase 5:** `BM_MixedWorkload/100000` and `BM_RestNonCrossing/100000` are now `/100000/0` (no index-capacity hint), the same code path as this baseline. A second argument is the hint, e.g. `/100000/100000`.
+> Effect of the capacity hint, measured in a single session: see [Experiment 002](docs/experiments/002-index-capacity.md). Do not compare its numbers with the table below, which was measured on a different day.
