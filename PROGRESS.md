@@ -4,3 +4,4 @@
 - 2026-12-10: Experiment 006b done. The p99.9 regression was page faults (3,936 per run vs 0 for malloc); pre-touching chunk pages fixes it. Candidate next: 007 (pre-size and pre-touch the pool before the first order).
 - 2026-12-10: Phase 5 summary written (docs/engineering-reports/phase5-summary.md): p50 -31.5%, max -87%, tail percentiles unchanged. Phase 5 complete.
 - 2026-12-10: Phase 7 (journal, snapshots, recovery) tests and report: docs/engineering-reports/phase7-recovery.md.
+- 2026-12-10: Journal write-latency benchmark done: docs/engineering-reports/phase7-journal-latency.md. Phase 7 complete.

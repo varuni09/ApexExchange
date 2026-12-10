@@ -1,0 +1,1 @@
+/usr/bin/c++ -O3 -DNDEBUG CMakeFiles/apex_exchange.dir/apps/exchange/main.cpp.o -o apex_exchange  libapex_core.a 

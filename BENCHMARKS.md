@@ -149,3 +149,9 @@ malloc 4.75 ms, pmr 6.18 ms, free-list 3.63 ms, free-list pre-touched 3.63 ms (-
 Details and caveats: `docs/engineering-reports/phase5-summary.md`. Latency tool, 15 runs per configuration, medians:
 p50 89 -> 61 ns (-31.5%), ops/s 7.60 M -> 9.61 M (+26%), max 1.69 ms -> 0.22 ms (-87%); p95, p99, p99.9 not distinguishable
 (ranges overlap). Supersedes the Phase 3 baseline table for comparisons.
+
+---
+
+## Journal append latency (Phase 7)
+Details and caveats: `docs/engineering-reports/phase7-journal-latency.md`. Medians over 15 runs: buffered 2.74 M appends/s (p50 331 ns),
+batch100 110 k/s (p50 575 ns), durable 1.4 k/s (p50 659 us). WSL2 virtual disk; not idle.

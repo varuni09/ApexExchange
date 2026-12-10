@@ -1,0 +1,1 @@
+/usr/bin/c++ -O3 -DNDEBUG CMakeFiles/apex_itch_stats.dir/apps/itch_stats/main.cpp.o -o apex_itch_stats  libapex_core.a 

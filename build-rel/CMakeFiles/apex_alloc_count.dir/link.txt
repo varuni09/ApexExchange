@@ -1,0 +1,1 @@
+/usr/bin/c++ -O3 -DNDEBUG CMakeFiles/apex_alloc_count.dir/apps/alloc_count/main.cpp.o -o apex_alloc_count  libapex_core.a 

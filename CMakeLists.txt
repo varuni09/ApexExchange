@@ -107,3 +107,8 @@ if(APEX_BUILD_BENCHMARKS)
     target_link_libraries(apex_benchmarks PRIVATE apex_core benchmark::benchmark_main)
     target_compile_options(apex_benchmarks PRIVATE ${APEX_WARNINGS})
 endif()
+
+# Journal write-latency tool (Phase 7 benchmark)
+add_executable(apex_journal_bench apps/journal_bench/main.cpp)
+target_link_libraries(apex_journal_bench PRIVATE apex_core)
+target_compile_options(apex_journal_bench PRIVATE ${APEX_WARNINGS})
