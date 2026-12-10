@@ -59,3 +59,6 @@ The follow-up section below measures the first one. The rest need separate exper
 ## Follow-up measurement (window 1024, pipeline mode, one run)
 pipeline: durable=200000 syncs=801 failed=0
 Average commands per fdatasync: 249.7 (batch cap 256)
+
+## Correction (experiment 009)
+Windows 1 and 64 were not reproduced in experiment 009 (group-commit window 64: 73,397 cmds/s there vs 33,365 here). The window 1024 slowdown is explained by the batch cap. Treat the window 1 and 64 comparisons above as unconfirmed.

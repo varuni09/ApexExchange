@@ -183,3 +183,6 @@ Median of 15 runs, WSL2, full table and limits in `docs/experiments/007-spsc-vs-
 ## Experiment 008: pipeline vs group-commit server (2026-12-10)
 Median cmds/s, pipeline / group-commit: window 1: 745 / 500; window 64: 55,284 / 33,365; window 1024: 208,515 / 341,746.
 13th Gen i5-1334U, WSL2, g++ 13.3.0 Release, 3 runs per cell. Details and limits: docs/experiments/008-pipeline-mode.md.
+
+## Experiment 009: batch cap sweep (2026-12-10)
+Window 1024, median cmds/s: group-commit 566,468; pipeline cap 256: 228,857; cap 1024: 562,827; cap 4096: 564,723. The 008 slowdown was the batch cap. Details: docs/experiments/009-batch-size.md.

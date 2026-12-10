@@ -52,7 +52,7 @@ int main(int argc, char** argv) {
     if (gc) server.set_group_commit(true);
     if (pl) {
         pipe = std::make_unique<apex::net::JournalPipe>(
-            journal, argc == 6 ? static_cast<size_t>(std::atoi(argv[5])) : apex::net::JournalPipe::kMaxBatch);
+            journal, argc == 6 ? static_cast<size_t>(std::atoi(argv[5])) : size_t{1024});
         pipe->start();
         server.set_pipeline(pipe.get());
     }
