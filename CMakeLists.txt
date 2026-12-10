@@ -32,6 +32,12 @@ target_include_directories(apex_latency_bench PRIVATE tests)  # reuses the rando
 target_link_libraries(apex_latency_bench PRIVATE apex_core)
 target_compile_options(apex_latency_bench PRIVATE ${APEX_WARNINGS})
 
+# Heap-allocation counter (replaces global operator new/delete; Experiment 004)
+add_executable(apex_alloc_count apps/alloc_count/main.cpp)
+target_include_directories(apex_alloc_count PRIVATE tests)
+target_link_libraries(apex_alloc_count PRIVATE apex_core)
+target_compile_options(apex_alloc_count PRIVATE ${APEX_WARNINGS})
+
 # ITCH file statistics tool
 add_executable(apex_itch_stats apps/itch_stats/main.cpp)
 add_executable(apex_market_replay apps/market_replay/main.cpp)
