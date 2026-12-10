@@ -89,6 +89,7 @@ if(APEX_BUILD_TESTS)
         tests/recovery/snapshot_recovery_test.cpp
         tests/integration/server_test.cpp
         tests/integration/server_pipeline_test.cpp
+        tests/integration/server_disconnect_test.cpp
     )
     target_include_directories(apex_tests PRIVATE tests)
     target_link_libraries(apex_tests PRIVATE apex_core GTest::gtest_main)

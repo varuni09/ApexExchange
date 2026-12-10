@@ -28,6 +28,8 @@ using JournalPipe = concurrency::JournalPipeline<persistence::JournalWriter, 409
 // Pipeline failed -> acks are withheld and run() returns with error() set.
 //
 // A client whose unsent output exceeds 1 MiB, or that sends a bad frame header, is disconnected.
+// Out of file descriptors (EMFILE/ENFILE): the server accepts the waiting connection and closes it at once
+// (using a reserved spare descriptor), so the listen socket stops being readable and the loop does not spin.
 class Server {
 public:
     Server(OrderBook& book, persistence::JournalWriter* journal);
@@ -43,6 +45,9 @@ public:
     void set_sync_every(uint32_t n) { sync_every_ = n; }
     void set_group_commit(bool on) { group_commit_ = on; }
     void set_pipeline(JournalPipe* p) { pipe_ = p; }  // must be started; server is its only producer
+    // Connections accepted and immediately closed because the process was out of file descriptors.
+    // Read it only after stop() has returned, or from the server thread.
+    uint64_t shed_connections() const { return shed_connections_; }
 
 private:
     struct Conn {
@@ -78,6 +83,8 @@ private:
     int listen_fd_ = -1;
     int ep_ = -1;
     int stop_fd_ = -1;
+    int spare_fd_ = -1;  // reserved descriptor, released to shed a connection when accept() hits EMFILE
+    uint64_t shed_connections_ = 0;
     uint16_t port_ = 0;
     std::atomic<bool> stopping_{false};
     std::unordered_map<int, Conn> conns_;

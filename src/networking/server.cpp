@@ -6,6 +6,7 @@
 #include <sys/epoll.h>
 #include <sys/eventfd.h>
 #include <sys/socket.h>
+#include <fcntl.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -37,6 +38,7 @@ Server::~Server() {
     for (auto& kv : conns_) ::close(kv.first);
     if (listen_fd_ >= 0) ::close(listen_fd_);
     if (stop_fd_ >= 0) ::close(stop_fd_);
+    if (spare_fd_ >= 0) ::close(spare_fd_);
     if (ep_ >= 0) ::close(ep_);
 }
 
@@ -71,6 +73,7 @@ bool Server::listen_on(uint16_t port) {
     stop_fd_ = ::eventfd(0, EFD_NONBLOCK);
     if (stop_fd_ < 0) return fail("eventfd");
     if (!ctl(EPOLL_CTL_ADD, listen_fd_, EPOLLIN) || !ctl(EPOLL_CTL_ADD, stop_fd_, EPOLLIN)) return fail("epoll_ctl");
+    spare_fd_ = ::open("/dev/null", O_RDONLY | O_CLOEXEC);  // best effort: without it EMFILE cannot be shed
     return true;
 }
 
@@ -88,6 +91,19 @@ void Server::accept_all() {
         int fd = ::accept4(listen_fd_, nullptr, nullptr, SOCK_NONBLOCK);
         if (fd < 0) {
             if (errno == EINTR) continue;
+            if ((errno == EMFILE || errno == ENFILE) && spare_fd_ >= 0) {
+                // Out of descriptors. The waiting connection keeps the listen socket readable, so merely
+                // returning would make epoll_wait return again at once and spin. Free the reserved
+                // descriptor, accept that connection, drop it, and reserve a descriptor again.
+                ::close(spare_fd_);
+                const int shed = ::accept4(listen_fd_, nullptr, nullptr, SOCK_NONBLOCK);
+                if (shed >= 0) {
+                    ::close(shed);
+                    ++shed_connections_;
+                }
+                spare_fd_ = ::open("/dev/null", O_RDONLY | O_CLOEXEC);
+                if (shed >= 0) continue;  // there may be more connections waiting
+            }
             return;  // EAGAIN or a real error: stop accepting for now
         }
         int one = 1;
