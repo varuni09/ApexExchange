@@ -9,7 +9,7 @@
 | 5 | Allocation and memory experiments (002-006b) | Done |
 | 6a-c | TCP epoll server, framing, pipelined client, group commit | Done |
 | 6d | UDP market-data feed: codec + gap detection (done), loopback transport + fault injection (in progress), heartbeat + retransmit request (next) | In progress |
-| 6e | SPSC ring buffer, journaling thread, mutex-queue baseline, TSAN tests | Planned |
+| 6e | SPSC ring buffer + tests + mutex-queue comparison (done, experiment 007); journaling thread pipeline, backpressure (next) | In progress |
 | 7 | Journal, snapshots, recovery, kill -9 tests | Done (process crash only; no power-loss testing) |
 | 7b | Fault-injection suite across modules | Planned |
 | 8 | Strategy simulation | Planned |

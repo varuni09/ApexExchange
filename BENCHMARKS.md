@@ -173,3 +173,9 @@ Median of 15 runs, WSL2 virtual disk. Full table and limits: `docs/experiments/0
 - sync-per-command, W=1000: 572 cmds/s
 - group commit, W=1000: 312,387 cmds/s (about 545x)
 - buffered, no fsync, W=1000: 1,312,102 cmds/s (upper bound)
+
+## SPSC queue vs mutex+condvar queue (experiment 007)
+Median of 15 runs, WSL2, full table and limits in `docs/experiments/007-spsc-vs-mutex-queue.md`.
+- Throughput: SPSC 99.8M-129.2M items/s vs mutex 5.4M-5.6M items/s (about 18-23x)
+- One-way latency p50: SPSC 47-118 ns (bimodal per run) vs mutex about 15.5 us
+- One-way latency p99: SPSC about 0.31-0.34 us vs mutex about 25-28 us

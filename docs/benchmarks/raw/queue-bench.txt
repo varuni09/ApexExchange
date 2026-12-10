@@ -1,0 +1,171 @@
+date: 2026-12-10T07:35:38+00:00
+cpu: 13th Gen Intel(R) Core(TM) i5-1334U
+ram: 7.6Gi
+nproc: 12
+kernel: 6.18.58.1-microsoft-standard-WSL2
+compiler: g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+build type: CMAKE_BUILD_TYPE:STRING=Release
+load: 0.24 0.27 0.52
+pinned cpus: 0 2
+CPU NODE SOCKET CORE L1d:L1i:L2:L3 ONLINE
+  0    0      0    0 0:0:0:0          yes
+  1    0      0    0 0:0:0:0          yes
+  2    0      0    1 1:1:1:0          yes
+  3    0      0    1 1:1:1:0          yes
+  4    0      0    2 2:2:2:0          yes
+  5    0      0    2 2:2:2:0          yes
+  6    0      0    3 3:3:3:0          yes
+  7    0      0    3 3:3:3:0          yes
+  8    0      0    4 4:4:4:0          yes
+  9    0      0    4 4:4:4:0          yes
+ 10    0      0    5 5:5:5:0          yes
+ 11    0      0    5 5:5:5:0          yes
+queue capacity 1024 (uint64_t items); throughput count 10000000; pingpong count 200000
+cols: queue,test,pinning,run,values   (throughput: items_per_s; pingpong: one-way p50_ns,p99_ns,p999_ns,max_ns)
+== batch 1
+warmup,spsc,throughput,pinned,101172836
+spsc,throughput,pinned,1,113295836
+spsc,throughput,pinned,2,99806075
+spsc,throughput,pinned,3,52240080
+spsc,throughput,pinned,4,79675139
+spsc,throughput,pinned,5,98351155
+warmup,spsc,throughput,unpinned,135828235
+spsc,throughput,unpinned,1,99251543
+spsc,throughput,unpinned,2,129241815
+spsc,throughput,unpinned,3,71746596
+spsc,throughput,unpinned,4,92878222
+spsc,throughput,unpinned,5,137633795
+warmup,spsc,pingpong,pinned,45,211,632,164944
+spsc,pingpong,pinned,1,45,211,528,115471
+spsc,pingpong,pinned,2,119,307,1278,91385
+spsc,pingpong,pinned,3,119,301,1250,106316
+spsc,pingpong,pinned,4,38,232,353,159690
+spsc,pingpong,pinned,5,121,323,1261,181136
+warmup,spsc,pingpong,unpinned,53,314,1222,135515
+spsc,pingpong,unpinned,1,50,283,1264,90685
+spsc,pingpong,unpinned,2,38,169,282,48870
+spsc,pingpong,unpinned,3,37,282,440,181638
+spsc,pingpong,unpinned,4,122,313,1285,161314
+spsc,pingpong,unpinned,5,123,332,1312,87068
+warmup,mutex,throughput,pinned,4536966
+mutex,throughput,pinned,1,4592304
+mutex,throughput,pinned,2,4334861
+mutex,throughput,pinned,3,5609373
+mutex,throughput,pinned,4,4371450
+mutex,throughput,pinned,5,5995796
+warmup,mutex,throughput,unpinned,4297158
+mutex,throughput,unpinned,1,3996349
+mutex,throughput,unpinned,2,5883500
+mutex,throughput,unpinned,3,5769078
+mutex,throughput,unpinned,4,5329597
+mutex,throughput,unpinned,5,5806828
+warmup,mutex,pingpong,pinned,15414,24164,51227,1609579
+mutex,pingpong,pinned,1,15518,45403,90719,3076387
+mutex,pingpong,pinned,2,15631,27606,75143,1648807
+mutex,pingpong,pinned,3,15656,28182,383585,2296534
+mutex,pingpong,pinned,4,15726,28802,398094,1601920
+mutex,pingpong,pinned,5,15487,24443,55123,1909009
+warmup,mutex,pingpong,unpinned,15476,25170,72818,1673901
+mutex,pingpong,unpinned,1,15403,24289,47777,1674153
+mutex,pingpong,unpinned,2,15497,30068,57951,1008709
+mutex,pingpong,unpinned,3,15287,25235,65879,1432489
+mutex,pingpong,unpinned,4,15393,29271,57634,772073
+mutex,pingpong,unpinned,5,15345,23722,49483,1555270
+== batch 2
+warmup,spsc,throughput,pinned,114269737
+spsc,throughput,pinned,1,139979618
+spsc,throughput,pinned,2,94224223
+spsc,throughput,pinned,3,122186061
+spsc,throughput,pinned,4,133457582
+spsc,throughput,pinned,5,106100366
+warmup,spsc,throughput,unpinned,87960574
+spsc,throughput,unpinned,1,144722190
+spsc,throughput,unpinned,2,142522218
+spsc,throughput,unpinned,3,67361124
+spsc,throughput,unpinned,4,105921889
+spsc,throughput,unpinned,5,99718997
+warmup,spsc,pingpong,pinned,45,330,707,102087
+spsc,pingpong,pinned,1,118,335,1428,748215
+spsc,pingpong,pinned,2,45,348,1306,727841
+spsc,pingpong,pinned,3,136,349,1322,397459
+spsc,pingpong,pinned,4,122,283,1280,430087
+spsc,pingpong,pinned,5,40,414,1393,98730
+warmup,spsc,pingpong,unpinned,122,354,1389,710030
+spsc,pingpong,unpinned,1,45,347,1220,174062
+spsc,pingpong,unpinned,2,124,387,1368,459707
+spsc,pingpong,unpinned,3,121,270,1261,618030
+spsc,pingpong,unpinned,4,47,332,1279,94537
+spsc,pingpong,unpinned,5,39,182,454,179664
+warmup,mutex,throughput,pinned,5668502
+mutex,throughput,pinned,1,5993213
+mutex,throughput,pinned,2,6147904
+mutex,throughput,pinned,3,4030683
+mutex,throughput,pinned,4,5442026
+mutex,throughput,pinned,5,4326636
+warmup,mutex,throughput,unpinned,5540765
+mutex,throughput,unpinned,1,5428355
+mutex,throughput,unpinned,2,3947027
+mutex,throughput,unpinned,3,5609346
+mutex,throughput,unpinned,4,5758947
+mutex,throughput,unpinned,5,5112991
+warmup,mutex,pingpong,pinned,15703,26969,56371,934453
+mutex,pingpong,pinned,1,15338,24191,52039,2304078
+mutex,pingpong,pinned,2,15394,24838,56326,1102572
+mutex,pingpong,pinned,3,15474,26029,98324,3765189
+mutex,pingpong,pinned,4,14866,23364,56528,1211648
+mutex,pingpong,pinned,5,15425,28786,112110,2504105
+warmup,mutex,pingpong,unpinned,15238,26093,54178,1056203
+mutex,pingpong,unpinned,1,15134,23587,53630,1256411
+mutex,pingpong,unpinned,2,15259,23856,60361,1563336
+mutex,pingpong,unpinned,3,15544,27792,69992,1459512
+mutex,pingpong,unpinned,4,15437,22965,45300,1792479
+mutex,pingpong,unpinned,5,15582,27325,54060,1214848
+== batch 3
+warmup,spsc,throughput,pinned,144334072
+spsc,throughput,pinned,1,82601345
+spsc,throughput,pinned,2,116918626
+spsc,throughput,pinned,3,120139628
+spsc,throughput,pinned,4,84524955
+spsc,throughput,pinned,5,57110639
+warmup,spsc,throughput,unpinned,165269069
+spsc,throughput,unpinned,1,116251583
+spsc,throughput,unpinned,2,133311117
+spsc,throughput,unpinned,3,136287226
+spsc,throughput,unpinned,4,138766416
+spsc,throughput,unpinned,5,152614345
+warmup,spsc,pingpong,pinned,118,328,1236,113401
+spsc,pingpong,pinned,1,41,277,491,124067
+spsc,pingpong,pinned,2,40,346,1254,250113
+spsc,pingpong,pinned,3,49,341,740,101471
+spsc,pingpong,pinned,4,121,390,1725,366149
+spsc,pingpong,pinned,5,123,352,1497,48964
+warmup,spsc,pingpong,unpinned,122,312,1295,111474
+spsc,pingpong,unpinned,1,40,309,1238,391773
+spsc,pingpong,unpinned,2,40,274,421,134324
+spsc,pingpong,unpinned,3,120,294,553,200476
+spsc,pingpong,unpinned,4,40,318,447,253877
+spsc,pingpong,unpinned,5,122,332,1213,114728
+warmup,mutex,throughput,pinned,6494387
+mutex,throughput,pinned,1,6327234
+mutex,throughput,pinned,2,5412021
+mutex,throughput,pinned,3,5795275
+mutex,throughput,pinned,4,6429634
+mutex,throughput,pinned,5,4294832
+warmup,mutex,throughput,unpinned,6408883
+mutex,throughput,unpinned,1,5633505
+mutex,throughput,unpinned,2,5820756
+mutex,throughput,unpinned,3,5649724
+mutex,throughput,unpinned,4,5940444
+mutex,throughput,unpinned,5,5836221
+warmup,mutex,pingpong,pinned,15140,23066,52295,6433809
+mutex,pingpong,pinned,1,15317,22657,44191,1018437
+mutex,pingpong,pinned,2,16461,83186,126330,914574
+mutex,pingpong,pinned,3,18455,66940,110806,833610
+mutex,pingpong,pinned,4,15687,30539,67986,1094909
+mutex,pingpong,pinned,5,15592,27641,58742,1178505
+warmup,mutex,pingpong,unpinned,15450,26427,84787,890875
+mutex,pingpong,unpinned,1,15299,24069,51741,1487337
+mutex,pingpong,unpinned,2,16770,87388,277795,1438354
+mutex,pingpong,unpinned,3,16105,98695,173304,2088812
+mutex,pingpong,unpinned,4,15520,26284,60652,1221614
+mutex,pingpong,unpinned,5,15359,24063,52931,2019132
