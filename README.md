@@ -21,9 +21,9 @@ and research project, not a trading bot. It never touches real money.
 | Limit order book (price levels, FIFO queues, O(1) cancel) | ✅ Implemented |
 | Matching engine: limit + market orders, partial fills | ✅ Implemented |
 | Reference engine + randomized differential testing | ✅ Implemented |
-| Throughput and latency benchmarks | ✅ Baseline measured |
-| Nasdaq TotalView-ITCH parser and market replay | 🔜 Next (Phase 4) |
-| Memory and cache optimization | Planned (Phase 5) |
+| Throughput and latency benchmarks | ✅ Implemented |
+| Nasdaq TotalView-ITCH 5.0 parser, replay order book, snapshots, CSV export | ✅ Implemented (supported messages only, see docs) |
+| Memory and allocation experiments (002–006b) | ✅ Done. Synthetic workload: p50 -31.5%, max -87%, tail percentiles (p99, p99.9) not distinguishable. See `docs/engineering-reports/phase5-summary.md` |
 | Networking, event pipeline, concurrency | Planned (Phase 6) |
 | Event journal, snapshots, crash recovery | Planned (Phase 7) |
 | Strategy simulation sandbox | Planned (Phase 8) |
