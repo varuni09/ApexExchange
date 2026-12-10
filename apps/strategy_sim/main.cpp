@@ -24,6 +24,7 @@ int main(int argc, char** argv) {
     cfg.seed = argc > 1 ? std::strtoull(argv[1], nullptr, 10) : 1;
     cfg.steps = argc > 2 ? std::strtoull(argv[2], nullptr, 10) : 200000;
     cfg.max_abs_position = 10'000;
+    if (argc > 4) cfg.fee_per_share = std::atoll(argv[4]);
     std::cout << "seed=" << cfg.seed << " steps=" << cfg.steps << " fee=" << cfg.fee_per_share << " ticks/share\n";
 
     NullStrategy none;
@@ -38,7 +39,7 @@ int main(int argc, char** argv) {
                   << " slippage_ticks=" << (avg - *twap.arrival_mid()) << " (excludes fees)\n";
     }
 
-    MarketMaker mm(100, 1, 10, cfg.tick);
+    MarketMaker mm(argc > 3 ? std::atoll(argv[3]) : 100, 1, 10, cfg.tick);
     report("market-maker", run_simulation(cfg, mm));
     return 0;
 }

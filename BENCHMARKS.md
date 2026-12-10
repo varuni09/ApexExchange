@@ -186,3 +186,6 @@ Median cmds/s, pipeline / group-commit: window 1: 745 / 500; window 64: 55,284 /
 
 ## Experiment 009: batch cap sweep (2026-12-10)
 Window 1024, median cmds/s: group-commit 566,468; pipeline cap 256: 228,857; cap 1024: 562,827; cap 4096: 564,723. The 008 slowdown was the batch cap. Details: docs/experiments/009-batch-size.md.
+
+## Experiment 010: market-maker half-spread sweep (2026-12-10)
+Median final equity over 20 seeds: half-spread 100 ticks: -230M; 1000: +28M; 3000: +67M (19/20 profitable). Synthetic flow only. Details: docs/experiments/010-mm-spread.md.
