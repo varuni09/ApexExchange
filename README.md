@@ -82,6 +82,8 @@ Older Phase 3 baseline figures are in [BENCHMARKS.md](BENCHMARKS.md).
 
 What is guaranteed, what is tested and what is not (power loss is untested): [docs/reliability.md](docs/reliability.md).
 
+Architecture diagrams: [docs/architecture/overview.md](docs/architecture/overview.md).
+
 ## Build and run
 
 Requirements: Linux (or WSL2), CMake 3.20+, a C++20 compiler (GCC 13 and Clang 18 tested).
