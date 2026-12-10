@@ -144,6 +144,3 @@ target_link_libraries(apex_queue_bench PRIVATE Threads::Threads)
 
 add_executable(apex_kill9_client apps/kill9_client/main.cpp)
 target_link_libraries(apex_kill9_client PRIVATE apex_core)
-
-add_executable(apex_kill9_client apps/kill9_client/main.cpp)
-target_link_libraries(apex_kill9_client PRIVATE apex_core)
