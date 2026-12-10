@@ -76,6 +76,7 @@ if(APEX_BUILD_TESTS)
         tests/unit/md_udp_test.cpp
         tests/unit/md_session_test.cpp
         tests/unit/spsc_queue_test.cpp
+        tests/unit/journal_pipeline_test.cpp
         tests/unit/replay_order_book_test.cpp
         tests/unit/replay_engine_test.cpp
         tests/unit/market_snapshot_test.cpp
