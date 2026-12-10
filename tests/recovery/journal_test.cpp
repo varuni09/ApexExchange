@@ -113,3 +113,37 @@ TEST(Journal, BadHeader) {
     EXPECT_EQ(read_journal(path).status, RecoveryStatus::BadHeader);
     std::remove(path.c_str());
 }
+
+#include <signal.h>
+#include <sys/wait.h>
+
+TEST(Journal, SurvivesKill9DuringAppends) {
+    for (int round = 0; round < 20; ++round) {
+        auto path = tmp_path("kill");
+        std::remove(path.c_str());
+        pid_t pid = ::fork();
+        ASSERT_GE(pid, 0);
+        if (pid == 0) {
+            JournalWriter w;
+            if (!w.open(path, SyncMode::Buffered)) _exit(2);
+            uint8_t p[32] = {};
+            for (;;) w.append(1, p, sizeof p);
+        }
+        ::usleep(5000 + round * 3000);
+        ::kill(pid, SIGKILL);
+        int st = 0;
+        ::waitpid(pid, &st, 0);
+
+        auto r = read_journal(path);
+        EXPECT_TRUE(r.status == RecoveryStatus::Clean || r.status == RecoveryStatus::TruncatedTail)
+            << "round=" << round << " status=" << static_cast<int>(r.status);
+        EXPECT_GT(r.records.size(), 0u) << "round=" << round;
+
+        JournalWriter w;
+        ASSERT_TRUE(w.open(path, SyncMode::Buffered)) << w.error();
+        EXPECT_EQ(w.next_seq(), r.records.size() + 1);
+        w.close();
+        EXPECT_EQ(read_journal(path).status, RecoveryStatus::Clean);
+        std::remove(path.c_str());
+    }
+}
