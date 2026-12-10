@@ -142,3 +142,10 @@ Details: `docs/experiments/006b-chunk-pretouch.md`. Raw output: `docs/benchmarks
 
 ### Google Benchmark (10 interleaved repetitions)
 malloc 4.75 ms, pmr 6.18 ms, free-list 3.63 ms, free-list pre-touched 3.63 ms (-23.6% vs malloc).
+
+---
+
+## Phase 5 summary (same-session baseline vs final)
+Details and caveats: `docs/engineering-reports/phase5-summary.md`. Latency tool, 15 runs per configuration, medians:
+p50 89 -> 61 ns (-31.5%), ops/s 7.60 M -> 9.61 M (+26%), max 1.69 ms -> 0.22 ms (-87%); p95, p99, p99.9 not distinguishable
+(ranges overlap). Supersedes the Phase 3 baseline table for comparisons.
