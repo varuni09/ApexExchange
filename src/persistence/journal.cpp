@@ -29,6 +29,14 @@ bool write_all(int fd, const uint8_t* p, size_t n) {
     return true;
 }
 
+// True if every byte in [p, p + n) is zero.
+bool all_zero(const uint8_t* p, size_t n) {
+    for (size_t i = 0; i < n; ++i) {
+        if (p[i] != 0) return false;
+    }
+    return true;
+}
+
 }  // namespace
 
 RecoveryResult read_journal(const std::string& path) {
@@ -53,10 +61,20 @@ RecoveryResult read_journal(const std::string& path) {
             r.status = RecoveryStatus::TruncatedTail; return r;
         }
         const uint8_t* h = buf.data() + pos;
+
+        // The header checksum is checked first: until it passes, neither len nor seq is trusted.
+        // A torn write leaves a PREFIX of the bytes that were being written (or zeros where the data
+        // never reached the disk), so a header that is complete but fails its checksum is a torn tail
+        // only if everything from here to the end of the file is zero. Anything else is corruption,
+        // and the journal fails closed instead of guessing that the rest of the file can be dropped.
+        if (crc32(h, kRecordHeaderCoreSize) != get32(h + kRecordHeaderCoreSize)) {
+            r.status = all_zero(h, static_cast<size_t>(size - pos)) ? RecoveryStatus::TruncatedTail
+                                                                    : RecoveryStatus::CorruptMiddle;
+            return r;
+        }
         const uint32_t len = get32(h);
-        if (len > kMaxPayload) {
-            r.status = (size - pos <= kRecordHeaderSize + kMaxPayload + kRecordTrailerSize)
-                           ? RecoveryStatus::TruncatedTail : RecoveryStatus::CorruptMiddle;
+        if (len > kMaxPayload) {  // the header is intact but impossible: not something a torn write produces
+            r.status = RecoveryStatus::CorruptMiddle;
             return r;
         }
         const uint64_t end = pos + kRecordHeaderSize + len + kRecordTrailerSize;
@@ -126,6 +144,7 @@ uint64_t JournalWriter::append(uint16_t type, const uint8_t* payload, size_t len
     put64(rec.data() + 4, next_seq_);
     put16(rec.data() + 12, type);
     put16(rec.data() + 14, 0);
+    put32(rec.data() + kRecordHeaderCoreSize, crc32(rec.data(), kRecordHeaderCoreSize));
     if (len) std::memcpy(rec.data() + kRecordHeaderSize, payload, len);
     put32(rec.data() + kRecordHeaderSize + len, crc32(rec.data(), kRecordHeaderSize + len));
 

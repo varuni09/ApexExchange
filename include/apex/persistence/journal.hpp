@@ -7,9 +7,18 @@
 namespace apex::persistence {
 
 inline constexpr uint32_t kMagic = 0x41504A4Eu;
-inline constexpr uint16_t kVersion = 1;
+// Format version 2 (version 1 had no header checksum, so a damaged length field could not be told apart
+// from a torn write; version 1 files are rejected as BadHeader).
+//
+// File:    16-byte file header, then records.
+// Record:  [len u32][seq u64][type u16][reserved u16][header_crc u32][payload len bytes][crc u32]
+//          header_crc = CRC-32 of the first 16 bytes (len, seq, type, reserved).
+//          crc        = CRC-32 of the header (all 20 bytes) and the payload.
+// All integers are little-endian.
+inline constexpr uint16_t kVersion = 2;
 inline constexpr size_t kFileHeaderSize = 16;
-inline constexpr size_t kRecordHeaderSize = 16;
+inline constexpr size_t kRecordHeaderCoreSize = 16;  // bytes covered by header_crc
+inline constexpr size_t kRecordHeaderSize = 20;      // core + header_crc
 inline constexpr size_t kRecordTrailerSize = 4;
 inline constexpr uint32_t kMaxPayload = 1u << 20;
 
