@@ -119,3 +119,8 @@ target_compile_options(apex_journal_bench PRIVATE ${APEX_WARNINGS})
 add_executable(apex_exchange_server apps/exchange_server/main.cpp)
 target_link_libraries(apex_exchange_server PRIVATE apex_core)
 target_compile_options(apex_exchange_server PRIVATE ${APEX_WARNINGS})
+
+# TCP trading client + round-trip latency tool (Phase 6b)
+add_executable(apex_trading_client apps/trading_client/main.cpp)
+target_link_libraries(apex_trading_client PRIVATE apex_core)
+target_compile_options(apex_trading_client PRIVATE ${APEX_WARNINGS})

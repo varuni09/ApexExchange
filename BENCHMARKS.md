@@ -155,3 +155,9 @@ p50 89 -> 61 ns (-31.5%), ops/s 7.60 M -> 9.61 M (+26%), max 1.69 ms -> 0.22 ms 
 ## Journal append latency (Phase 7)
 Details and caveats: `docs/engineering-reports/phase7-journal-latency.md`. Medians over 15 runs: buffered 2.74 M appends/s (p50 331 ns),
 batch100 110 k/s (p50 575 ns), durable 1.4 k/s (p50 659 us). WSL2 virtual disk; not idle.
+
+---
+
+## Network round trip vs engine-only (Phase 6b)
+Details and caveats: `docs/engineering-reports/phase6b-network-latency.md`. Medians over 15 runs, 100k commands each: round-trip p50 31.9 us,
+p99 58.7 us; engine-only p50 63 ns, p99 227 ns; closed-loop 30 k commands/s. WSL2, localhost, one client, not pinned.
