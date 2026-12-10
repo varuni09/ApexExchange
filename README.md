@@ -1,6 +1,6 @@
 # ApexExchange
 
-[![CI](https://github.com/GITHUB_USERNAME/ApexExchange/actions/workflows/ci.yml/badge.svg)](https://github.com/GITHUB_USERNAME/ApexExchange/actions/workflows/ci.yml)
+[![CI](https://github.com/varuni09/ApexExchange/actions/workflows/ci.yml/badge.svg)](https://github.com/varuni09/ApexExchange/actions/workflows/ci.yml)
 
 **High-performance electronic exchange simulator, market replay and low-latency research platform, written in C++20.**
 
@@ -24,7 +24,7 @@ and research project, not a trading bot. It never touches real money.
 | Throughput and latency benchmarks | ✅ Implemented |
 | Nasdaq TotalView-ITCH 5.0 parser, replay order book, snapshots, CSV export | ✅ Implemented (supported messages only, see docs) |
 | Memory and allocation experiments (002–006b) | ✅ Done. Synthetic workload: p50 -31.5%, max -87%, tail percentiles (p99, p99.9) not distinguishable. See `docs/engineering-reports/phase5-summary.md` |
-| Networking (TCP server, framing) | ✅ Phase 6a implemented, localhost only. Event pipeline and concurrency: planned |
+| Networking: TCP server, framing, journaled commands, group commit (545x over sync-per-command, WSL2 virtual disk) | ✅ Implemented, localhost only. UDP market-data feed: packet codec and gap detector done, UDP transport in progress. SPSC event pipeline: planned |
 | Event journal, snapshots, crash recovery | ✅ Implemented and tested for process crash and file damage (not power failure). See `docs/engineering-reports/phase7-recovery.md` |
 | Strategy simulation sandbox | Planned (Phase 8) |
 
@@ -79,7 +79,7 @@ Requirements: Linux (or WSL2), CMake ≥ 3.20, a C++20 compiler (GCC 13 or Clang
 GoogleTest and Google Benchmark are downloaded automatically by CMake.
 
 ```bash
-git clone https://github.com/GITHUB_USERNAME/ApexExchange.git
+git clone https://github.com/varuni09/ApexExchange.git
 cd ApexExchange
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j
