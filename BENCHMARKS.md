@@ -79,3 +79,25 @@ Every run produced exactly 656,705 trades (deterministic for the same input).
   (Phase 4) may behave very differently.
 > **Benchmark names changed after Phase 5:** `BM_MixedWorkload/100000` and `BM_RestNonCrossing/100000` are now `/100000/0` (no index-capacity hint), the same code path as this baseline. A second argument is the hint, e.g. `/100000/100000`.
 > Effect of the capacity hint, measured in a single session: see [Experiment 002](docs/experiments/002-index-capacity.md). Do not compare its numbers with the table below, which was measured on a different day.
+---
+
+## Experiment 005 — `std::pmr` pool for order-book nodes
+
+Environment: same machine as Baseline 1 (i5-1334U, WSL2, Ubuntu 24.04, g++ 13.3.0, Release `-O3 -DNDEBUG`).
+Load average at start: 0.26. Date: 2026-12-10. Details: `docs/experiments/005-pooled-allocator.md`.
+
+### Google Benchmark (10 interleaved repetitions, `BM_Nodes_Standard` vs `BM_Nodes_Pooled`, 100,000 ops)
+| Variant | Time (median) | Items/s (median) | CV |
+|---|---|---|---|
+| standard (malloc) | 4.71 ms | 21.26 M | 1.91% |
+| pooled (`std::pmr`) | 6.02 ms | 16.63 M | 1.71% |
+
+Change: run time +27.8% (slower), throughput -21.8%. About 13 ns slower per operation.
+
+### Latency tool (`apex_latency_bench 1000000 5 42 100000 1 <0|1>`, 10 runs per variant, median)
+| Variant | p50 | p95 | p99 | p99.9 | ops/s |
+|---|---|---|---|---|---|
+| standard | 71 | 192 | 307 | 580 | 9,721,146 |
+| pooled | 90 | 244.5 | 378 | 678.5 | 8,114,639 |
+
+Result: the pool is slower on every metric. Default stays standard allocation.

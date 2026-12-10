@@ -4,15 +4,16 @@ ApexExchange latency benchmark
   Workload:   mixed random stream (see random_operations.hpp), seed 42
   Index capacity hint: 100000
   Trade buffer:        reused by caller
+  Node allocation:     standard (malloc)
   Operations: 1000000 per run, 5 measured runs + 1 warm-up
   Clock overhead (median of 2 back-to-back reads): 15 ns  <- included in every sample below
 
 run          ops/sec      p50      p95      p99     p99.9        max   (latencies in ns)
-1            9187470       73      208      328       617     473514   trades=656705
-2            9691676       71      194      305       551     351461   trades=656705
-3            7764671       76      326      523       961     158679   trades=656705
-4            9424965       71      200      332       715     116592   trades=656705
-5            9568695       71      199      317       573     187835   trades=656705
+1            9723108       71      193      309       569     146454   trades=656705
+2            9497301       72      203      326       590     240803   trades=656705
+3            9264689       72      212      352       632     157326   trades=656705
+4            9807818       71      191      303       556      63913   trades=656705
+5            9447202       71      199      338       604    1222510   trades=656705
 
 Note: ops/sec here includes per-operation timing overhead, so it is lower
 than the Google Benchmark throughput figure. Report both, labelled.
@@ -22,15 +23,16 @@ ApexExchange latency benchmark
   Workload:   mixed random stream (see random_operations.hpp), seed 42
   Index capacity hint: 100000
   Trade buffer:        reused by caller
+  Node allocation:     pooled (std::pmr pool)
   Operations: 1000000 per run, 5 measured runs + 1 warm-up
   Clock overhead (median of 2 back-to-back reads): 15 ns  <- included in every sample below
 
 run          ops/sec      p50      p95      p99     p99.9        max   (latencies in ns)
-1            8433274       73      252      423       769     263602   trades=656705
-2            8426296       73      257      424       754     136087   trades=656705
-3            8568950       73      250      414       739     197231   trades=656705
-4            8393824       74      260      428       748     229265   trades=656705
-5            8797863       73      236      384       678      94868   trades=656705
+1            8264310       89      233      356       669     154706   trades=656705
+2            8296795       89      231      356       638     183039   trades=656705
+3            8653154       87      217      344       610      80418   trades=656705
+4            8613265       88      220      329       578     125060   trades=656705
+5            8655997       88      218      332       586     266211   trades=656705
 
 Note: ops/sec here includes per-operation timing overhead, so it is lower
 than the Google Benchmark throughput figure. Report both, labelled.
@@ -40,15 +42,16 @@ ApexExchange latency benchmark
   Workload:   mixed random stream (see random_operations.hpp), seed 42
   Index capacity hint: 100000
   Trade buffer:        reused by caller
+  Node allocation:     standard (malloc)
   Operations: 1000000 per run, 5 measured runs + 1 warm-up
-  Clock overhead (median of 2 back-to-back reads): 15 ns  <- included in every sample below
+  Clock overhead (median of 2 back-to-back reads): 16 ns  <- included in every sample below
 
 run          ops/sec      p50      p95      p99     p99.9        max   (latencies in ns)
-1            9380139       73      197      313       597     313543   trades=656705
-2            8286020       76      253      434       755     331751   trades=656705
-3            9879836       71      185      286       541     264887   trades=656705
-4            9793082       71      189      295       548     100431   trades=656705
-5            9930440       71      186      289       533      86690   trades=656705
+1            9830861       71      188      299       570      95683   trades=656705
+2            9040492       73      217      384       716     213961   trades=656705
+3            9848983       71      187      295       542     176352   trades=656705
+4            9719183       72      188      305       598      98572   trades=656705
+5           10167159       70      178      276       523      81218   trades=656705
 
 Note: ops/sec here includes per-operation timing overhead, so it is lower
 than the Google Benchmark throughput figure. Report both, labelled.
@@ -58,15 +61,16 @@ ApexExchange latency benchmark
   Workload:   mixed random stream (see random_operations.hpp), seed 42
   Index capacity hint: 100000
   Trade buffer:        reused by caller
+  Node allocation:     pooled (std::pmr pool)
   Operations: 1000000 per run, 5 measured runs + 1 warm-up
   Clock overhead (median of 2 back-to-back reads): 15 ns  <- included in every sample below
 
 run          ops/sec      p50      p95      p99     p99.9        max   (latencies in ns)
-1            9104850       72      211      351       635    1444225   trades=656705
-2           10260658       69      175      272       517      76690   trades=656705
-3            9548477       72      200      318       571     160478   trades=656705
-4            9745096       71      193      303       555     190346   trades=656705
-5            9961880       71      185      288       532      70082   trades=656705
+1            7741922       92      268      430       796     150073   trades=656705
+2            7597869       93      280      446       738      41080   trades=656705
+3            7964967       91      256      400       688      87857   trades=656705
+4            7665500       92      273      445       763     155840   trades=656705
+5            7913553       91      259      403       689      67589   trades=656705
 
 Note: ops/sec here includes per-operation timing overhead, so it is lower
 than the Google Benchmark throughput figure. Report both, labelled.
