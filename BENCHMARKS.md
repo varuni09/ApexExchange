@@ -161,3 +161,9 @@ batch100 110 k/s (p50 575 ns), durable 1.4 k/s (p50 659 us). WSL2 virtual disk; 
 ## Network round trip vs engine-only (Phase 6b)
 Details and caveats: `docs/engineering-reports/phase6b-network-latency.md`. Medians over 15 runs, 100k commands each: round-trip p50 31.9 us,
 p99 58.7 us; engine-only p50 63 ns, p99 227 ns; closed-loop 30 k commands/s. WSL2, localhost, one client, not pinned.
+
+---
+
+## Pipelined throughput (Phase 6c)
+Details and caveats: `docs/engineering-reports/phase6c-pipeline-throughput.md`. Medians over 15 runs, window W=1000: buffered 1.45 M cmds/s,
+sync every 100: 109 k/s, sync every command: 1.4 k/s. W=1 buffered reproduces the 6b closed loop (29.6 k/s). WSL2, localhost, one client, not idle.

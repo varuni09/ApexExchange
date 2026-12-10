@@ -124,3 +124,8 @@ target_compile_options(apex_exchange_server PRIVATE ${APEX_WARNINGS})
 add_executable(apex_trading_client apps/trading_client/main.cpp)
 target_link_libraries(apex_trading_client PRIVATE apex_core)
 target_compile_options(apex_trading_client PRIVATE ${APEX_WARNINGS})
+
+# Pipelined TCP client (Phase 6c)
+add_executable(apex_pipeline_client apps/pipeline_client/main.cpp)
+target_link_libraries(apex_pipeline_client PRIVATE apex_core)
+target_compile_options(apex_pipeline_client PRIVATE ${APEX_WARNINGS})

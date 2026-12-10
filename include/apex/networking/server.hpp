@@ -27,6 +27,7 @@ public:
     void run();                     // blocks until stop()
     void stop();                    // callable from another thread or a signal handler
     const std::string& error() const { return error_; }
+    void set_sync_every(uint32_t n) { sync_every_ = n; }
 
 private:
     struct Conn {
@@ -45,6 +46,7 @@ private:
     bool flush(Conn& c);
     void close_conn(int fd);
     static void reject(Conn& c, uint8_t type, uint8_t reason);
+    bool journal_append(uint16_t type, const std::vector<uint8_t>& payload);
 
     OrderBook& book_;
     persistence::JournalWriter* journal_;
@@ -56,6 +58,8 @@ private:
     std::unordered_map<int, Conn> conns_;
     std::vector<Trade> trades_;
     std::string error_;
+    uint32_t sync_every_ = 0;
+    uint32_t since_sync_ = 0;
 };
 
 }  // namespace apex::net

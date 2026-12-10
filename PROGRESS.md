@@ -7,3 +7,4 @@
 - 2026-12-10: Journal write-latency benchmark done: docs/engineering-reports/phase7-journal-latency.md. Phase 7 complete.
 - 2026-12-10: Phase 6a (epoll TCP server, framing, journaled commands) done. 9 Wire/Server tests pass in the normal build and under TSan (GCC, ASLR disabled via setarch). Smoke test: recovery on restart verified.
 - 2026-12-10: Phase 6b done: trading client and round-trip benchmark (docs/engineering-reports/phase6b-network-latency.md). Engine is about 0.2% of the localhost round trip.
+- 2026-12-10: Phase 6c done: --sync-every option, pipelined client, throughput report (docs/engineering-reports/phase6c-pipeline-throughput.md).

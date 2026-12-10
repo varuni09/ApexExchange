@@ -106,11 +106,21 @@ void Server::reject(Conn& c, uint8_t type, uint8_t reason) {
     append_frame(c.out, kMsgReject, {type, reason});
 }
 
+bool Server::journal_append(uint16_t type, const std::vector<uint8_t>& payload) {
+    if (!journal_) return true;
+    if (journal_->append(type, payload.data(), payload.size()) == 0) return false;
+    if (sync_every_ > 0 && ++since_sync_ >= sync_every_) {
+        since_sync_ = 0;
+        if (!journal_->sync()) return false;
+    }
+    return true;
+}
+
 bool Server::handle_frame(Conn& c, const Frame& f) {
     if (f.type == kMsgNewOrder) {
         Order o{};
         if (!decode_order(f.payload, o)) { reject(c, f.type, 1); return true; }
-        if (journal_ && journal_->append(persistence::kTypeNewOrder, f.payload.data(), f.payload.size()) == 0)
+        if (journal_ && !journal_append(persistence::kTypeNewOrder, f.payload))
             return false;  // cannot journal: do not apply, drop the client
         trades_.clear();
         const SubmitSummary s = book_.submit(o, trades_);
@@ -134,7 +144,7 @@ bool Server::handle_frame(Conn& c, const Frame& f) {
     }
     if (f.type == kMsgCancel) {
         if (f.payload.size() != persistence::kCancelSize) { reject(c, f.type, 1); return true; }
-        if (journal_ && journal_->append(persistence::kTypeCancel, f.payload.data(), f.payload.size()) == 0)
+        if (journal_ && !journal_append(persistence::kTypeCancel, f.payload))
             return false;
         const uint64_t id = pd::get(f.payload.data(), 8);
         const bool found = book_.cancel(id);
