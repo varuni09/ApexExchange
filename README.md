@@ -59,58 +59,60 @@ operation 49.
 CI builds and tests with GCC and Clang in Debug and Release, plus a run under
 AddressSanitizer and UndefinedBehaviorSanitizer.
 
-## Baseline performance
+## Results
 
-Measured on an Intel Core i5-1334U, Ubuntu 24.04 on WSL2, g++ 13.3.0, `-O3`.
-Synthetic mixed workload, seed 42. Full methodology, raw numbers and limitations
-are in [BENCHMARKS.md](BENCHMARKS.md).
+All numbers: Intel i5-1334U laptop, Ubuntu 24.04 on WSL2, g++ 13.3, Release, no CPU pinning, synthetic workloads unless stated.
+Medians over repeated runs; ranges, methods and limits are in the linked reports. WSL2's virtual disk makes fsync numbers non-transferable
+to real hardware.
 
-| Metric | Result |
-|---|---|
-| Throughput, mixed workload (Google Benchmark, median of 3) | ~12.1 M ops/sec |
-| Per-operation latency p50 / p99 / p99.9 (5 runs) | 128–138 / 533–595 / 913–1,066 ns |
+| What | Result | Report |
+|---|---|---|
+| Full-day Nasdaq ITCH 5.0 replay (30 Dec 2019) | 268,744,780 messages, 0 parse errors, 0 rejected events, 255 s (about 1.05 M msg/s) | `docs/experiments/phase4b-full-replay.md` |
+| Allocation experiments (index hint, reused trade buffer, free-list pool) | p50 89 -> 61 ns (-31.5%), max 1.7 ms -> 0.22 ms; p99 and p99.9 not distinguishable | `docs/engineering-reports/phase5-summary.md` |
+| Localhost TCP round trip, 1 client | p50 31.9 us, of which the engine is about 63 ns | `docs/engineering-reports/phase6b-network-latency.md` |
+| Pipelined throughput, window 1000 | buffered journal 1.45 M cmds/s (may be client-limited); fsync every 100: 109 k; fsync every command: 1.4 k | `docs/engineering-reports/phase6c-pipeline-throughput.md` |
+| Group commit vs sync per command (separate session, fsync about 1.7 ms) | 312 k vs 572 cmds/s | `docs/experiments/004-group-commit.md` |
+| SPSC queue vs mutex queue | 18-23x throughput, 80x lower p99 | `docs/experiments/007-spsc-vs-mutex-queue.md` |
+| Journal append, per sync policy | 2.7 M/s buffered, 110 k/s sync every 100, 1.4 k/s sync every append | `docs/engineering-reports/phase7-journal-latency.md` |
+| Market-maker simulation | tight quotes lose, wide quotes profit at the median (synthetic flow only) | `docs/experiments/010-mm-spread.md` |
 
-Latencies include ~25 ns of clock overhead. These figures describe a small,
-tightly clustered synthetic book; real market data is expected to be harder.
+Older Phase 3 baseline figures are in [BENCHMARKS.md](BENCHMARKS.md).
+
+## Reliability
+
+What is guaranteed, what is tested and what is not (including power loss, which is untested): [docs/reliability.md](docs/reliability.md).
 
 ## Build and run
 
-Requirements: Linux (or WSL2), CMake ≥ 3.20, a C++20 compiler (GCC 13 or Clang 18 tested).
-GoogleTest and Google Benchmark are downloaded automatically by CMake.
+Requirements: Linux (or WSL2), CMake 3.20+, a C++20 compiler (GCC 13 and Clang 18 tested). GoogleTest and Google Benchmark are downloaded by CMake.
 
 ```bash
 git clone https://github.com/varuni09/ApexExchange.git
 cd ApexExchange
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j
+ctest --test-dir build --output-on-failure    # Total Tests: 175
 
-./build/apex_exchange                       # matching demo
-./build/apex_tests                          # all tests
-./build/apex_benchmarks                     # throughput benchmarks
-./build/apex_latency_bench 1000000 5 42     # latency percentiles
+./build/apex_exchange                                           # matching demo
+./build/apex_exchange_server 9000 /tmp/apex.journal --pipeline  # TCP server (or --group-commit, --sync-every N)
+./build/apex_latency_bench 1000000 5 42                         # per-operation latency
 ```
 
 ## Repository layout
 
 ```
-include/apex/core/         Order model, validation, price formatting
-include/apex/orderbook/    Order book and matching engine
-include/apex/matching/     Reference engine for differential testing
-src/                       Implementations
-apps/exchange/             Matching demo
-apps/latency_bench/        Per-operation latency tool
-tests/unit/                GoogleTest unit tests
-tests/differential/        Random operation generator and differential test
-benchmarks/                Google Benchmark throughput suite
+include/apex/{core,orderbook,matching,memory,marketdata,replay,analytics,networking,concurrency,persistence,strategies}
+src/ apps/ tests/ benchmarks/ scripts/
+docs/{experiments,engineering-reports,design-decisions,protocols,reliability.md}
 ```
 
 ## Known limitations
 
-- Single instrument only.
-- Duplicate-id detection covers active orders only (session-wide uniqueness
-  will belong to the order gateway).
-- No self-trade prevention, order modification, IOC or FOK orders yet.
-- Benchmarks were run on a laptop under WSL2 without CPU pinning; see BENCHMARKS.md.
+- Single instrument; no self-trade prevention, order modification, IOC or FOK.
+- Power loss and OS crash are not tested (WSL2 cannot simulate them); process crash (kill -9) is.
+- Benchmarks come from one laptop under WSL2; native Linux reruns and hardware counters (perf) are still to do.
+- Experiments 008 and 009 were measured on journal format v1; format v2 records are 4 bytes larger and these were not re-measured.
+- Strategy results use synthetic order flow and say nothing about real markets.
 
 ## License
 
