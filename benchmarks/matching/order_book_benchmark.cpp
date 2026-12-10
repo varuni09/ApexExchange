@@ -17,6 +17,7 @@ namespace {
 using apex::Order;
 using apex::OrderBook;
 using apex::PooledOrderBook;
+using apex::FreeListOrderBook;
 using apex::OrderType;
 using apex::Side;
 using apex::testing::Operation;
@@ -128,6 +129,8 @@ BENCHMARK_TEMPLATE(BM_NodeAllocation, OrderBook)
     ->Name("BM_Nodes_Standard")->Args({100'000, 100'000})->Unit(benchmark::kMillisecond);
 BENCHMARK_TEMPLATE(BM_NodeAllocation, PooledOrderBook)
     ->Name("BM_Nodes_Pooled")->Args({100'000, 100'000})->Unit(benchmark::kMillisecond);
+BENCHMARK_TEMPLATE(BM_NodeAllocation, FreeListOrderBook)
+    ->Name("BM_Nodes_FreeList")->Args({100'000, 100'000})->Unit(benchmark::kMillisecond);
 
 // Insert-only: limit orders that never cross (bids below $100, asks above),
 // so this isolates the cost of resting an order in the book.

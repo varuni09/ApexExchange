@@ -5,10 +5,15 @@ Experiment 005 showed the `std::pmr` pool was ~28% slower than malloc.
 Untested suspects: virtual dispatch, chunk growth, locality.
 
 ## Change
-(to be written when implemented)
+New policy `FreeListNodes` (`include/apex/memory/free_list_nodes.hpp`): non-virtual, one intrusive free list
+per 16-byte size class (up to 256 bytes), blocks carved from 256 KiB chunks with a bump pointer, memory returned
+only when the book is destroyed. Larger requests (the hash bucket array) go to operator new.
+Correctness: 9 new unit tests, and the book is compared with the standard book on 40 random seeds.
 
 ## Hypotheses
-*Provenance: written before any benchmark of this change was run.*
+*Provenance: hypotheses written before any benchmark of this change was run. The assistant ran only
+correctness tests (ASan + UBSan) and an allocation-call count (standard ~109,500 operator new calls over
+100k operations, pmr 15, free-list 4), no timing measurements.*
 
 **H1: run time, free-list pool vs standard malloc** (Google Benchmark, 10 interleaved reps).
 Prediction: within -5% to +10% of standard (no large gain). Confidence: 40%.

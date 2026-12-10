@@ -65,6 +65,7 @@ if(APEX_BUILD_TESTS)
     add_executable(apex_tests
         tests/unit/order_test.cpp
         tests/unit/order_book_test.cpp
+        tests/unit/free_list_pool_test.cpp
         tests/differential/differential_test.cpp
         tests/unit/itch_parser_test.cpp
         tests/unit/frame_reader_test.cpp

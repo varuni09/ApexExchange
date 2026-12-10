@@ -1,6 +1,6 @@
 // Per-operation latency measurement for OrderBook.
 //
-// Usage: apex_latency_bench [operations=1000000] [runs=5] [seed=42] [index_capacity=0] [reuse_trade_buffer=0] [pooled_nodes=0]
+// Usage: apex_latency_bench [operations=1000000] [runs=5] [seed=42] [index_capacity=0] [reuse_trade_buffer=0] [node_mode=0]  (0 = malloc, 1 = std::pmr pool, 2 = free-list pool)
 //
 // Method:
 //  1. Pre-generate the whole operation stream (not timed).
@@ -105,9 +105,9 @@ int main(int argc, char** argv) {
     const std::uint64_t seed = argc > 3 ? std::strtoull(argv[3], nullptr, 10) : 42;
     const std::size_t capacity = argc > 4 ? std::strtoull(argv[4], nullptr, 10) : 0;
     const bool reuse_buffer = argc > 5 && std::strtoull(argv[5], nullptr, 10) != 0;
-    const bool pooled = argc > 6 && std::strtoull(argv[6], nullptr, 10) != 0;
+    const std::uint64_t node_mode = argc > 6 ? std::strtoull(argv[6], nullptr, 10) : 0;
 
-    if (operations == 0 || runs <= 0) {
+    if (operations == 0 || runs <= 0 || node_mode > 2) {
         std::cerr << "usage: apex_latency_bench [operations>0] [runs>0] [seed]\n";
         return 1;
     }
@@ -125,14 +125,19 @@ int main(int argc, char** argv) {
               << "  Workload:   mixed random stream (see random_operations.hpp), seed " << seed << '\n'
               << "  Index capacity hint: " << capacity << '\n'
               << "  Trade buffer:        " << (reuse_buffer ? "reused by caller" : "fresh vector per order") << '\n'
-              << "  Node allocation:     " << (pooled ? "pooled (std::pmr pool)" : "standard (malloc)") << '\n'
+              << "  Node allocation:     " << (node_mode == 2 ? "free-list pool (non-virtual)"
+                                                  : node_mode == 1 ? "pooled (std::pmr pool)"
+                                                                   : "standard (malloc)") << '\n'
               << "  Operations: " << operations << " per run, " << runs << " measured runs + 1 warm-up\n"
               << "  Clock overhead (median of 2 back-to-back reads): "
               << measure_clock_overhead_ns() << " ns  <- included in every sample below\n\n";
 
     auto run = [&] {
-        return pooled ? run_once<apex::PooledOrderBook>(ops, capacity, reuse_buffer)
-                      : run_once<apex::OrderBook>(ops, capacity, reuse_buffer);
+        switch (node_mode) {
+            case 1:  return run_once<apex::PooledOrderBook>(ops, capacity, reuse_buffer);
+            case 2:  return run_once<apex::FreeListOrderBook>(ops, capacity, reuse_buffer);
+            default: return run_once<apex::OrderBook>(ops, capacity, reuse_buffer);
+        }
     };
     run();  // warm-up, discarded
 

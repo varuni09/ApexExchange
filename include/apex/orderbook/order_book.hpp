@@ -1,6 +1,7 @@
 #pragma once
 
 #include "apex/core/order.hpp"
+#include "apex/memory/free_list_nodes.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -149,5 +150,7 @@ private:
 using OrderBook = BasicOrderBook<StdNodes>;
 // Same book with pooled node allocation (Experiment 005).
 using PooledOrderBook = BasicOrderBook<PooledNodes>;
+// Same book with a non-virtual free-list node pool (Experiment 006).
+using FreeListOrderBook = BasicOrderBook<FreeListNodes>;
 
 }  // namespace apex

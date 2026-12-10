@@ -287,5 +287,6 @@ void BasicOrderBook<Nodes>::print(std::ostream& out, std::size_t max_levels) con
 // The two supported allocation policies. Everything above is shared by both.
 template class BasicOrderBook<StdNodes>;
 template class BasicOrderBook<PooledNodes>;
+template class BasicOrderBook<FreeListNodes>;
 
 }  // namespace apex
