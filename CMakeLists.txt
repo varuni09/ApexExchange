@@ -72,6 +72,7 @@ if(APEX_BUILD_TESTS)
         tests/differential/differential_test.cpp
         tests/unit/itch_parser_test.cpp
         tests/unit/frame_reader_test.cpp
+        tests/unit/md_feed_test.cpp
         tests/unit/replay_order_book_test.cpp
         tests/unit/replay_engine_test.cpp
         tests/unit/market_snapshot_test.cpp
