@@ -38,7 +38,8 @@ public:
 
     static constexpr size_t kMaxBatch = 256;
 
-    explicit JournalPipeline(Sink& sink) : sink_(sink) {}
+    explicit JournalPipeline(Sink& sink, size_t max_batch = kMaxBatch)
+        : sink_(sink), max_batch_(max_batch == 0 ? 1 : max_batch) {}
     JournalPipeline(const JournalPipeline&) = delete;
     JournalPipeline& operator=(const JournalPipeline&) = delete;
     ~JournalPipeline() { stop(); }
@@ -86,7 +87,7 @@ private:
             // stop and then find the queue empty, nothing accepted can still be pending.
             const bool stopping = stop_.load(std::memory_order_acquire);
             size_t batch = 0;
-            while (batch < kMaxBatch && queue_.try_pop(it)) {
+            while (batch < max_batch_ && queue_.try_pop(it)) {
                 if (sink_.append(it.type, it.data, it.len) == 0) return fail();
                 ++batch;
             }
@@ -105,6 +106,7 @@ private:
     void fail() { failed_.store(true, std::memory_order_release); }
 
     Sink& sink_;
+    const size_t max_batch_;
     SpscQueue<Item, QueueCap> queue_;
     std::thread thread_;
     std::atomic<bool> stop_{false};

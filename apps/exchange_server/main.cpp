@@ -1,4 +1,4 @@
-// Usage: apex_exchange_server <port> <journal path> [--group-commit | --sync-every N | --pipeline]
+// Usage: apex_exchange_server <port> <journal path> [--group-commit | --sync-every N | --pipeline [--batch N]]
 // If the journal exists, the book is rebuilt from it before serving. Ctrl-C stops the server.
 #include <csignal>
 #include <cstdio>
@@ -19,10 +19,10 @@ void on_signal(int) { if (g_server) g_server->stop(); }
 int main(int argc, char** argv) {
     const std::string mode = argc >= 4 ? argv[3] : "";
     const bool gc = (mode == "--group-commit" && argc == 4);
-    const bool pl = (mode == "--pipeline" && argc == 4);
+    const bool pl = (mode == "--pipeline" && (argc == 4 || (argc == 6 && std::string(argv[4]) == "--batch")));
     const bool se = (mode == "--sync-every" && argc == 5);
     if (argc < 3 || (argc > 3 && !gc && !pl && !se)) {
-        std::fprintf(stderr, "usage: %s <port> <journal path> [--group-commit | --sync-every N | --pipeline]\n", argv[0]);
+        std::fprintf(stderr, "usage: %s <port> <journal path> [--group-commit | --sync-every N | --pipeline [--batch N]]\n", argv[0]);
         return 2;
     }
     const auto port = static_cast<uint16_t>(std::atoi(argv[1]));
@@ -51,7 +51,8 @@ int main(int argc, char** argv) {
     if (se) server.set_sync_every(static_cast<uint32_t>(std::atoi(argv[4])));
     if (gc) server.set_group_commit(true);
     if (pl) {
-        pipe = std::make_unique<apex::net::JournalPipe>(journal);
+        pipe = std::make_unique<apex::net::JournalPipe>(
+            journal, argc == 6 ? static_cast<size_t>(std::atoi(argv[5])) : apex::net::JournalPipe::kMaxBatch);
         pipe->start();
         server.set_pipeline(pipe.get());
     }

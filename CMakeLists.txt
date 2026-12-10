@@ -81,6 +81,7 @@ if(APEX_BUILD_TESTS)
         tests/unit/replay_engine_test.cpp
         tests/unit/market_snapshot_test.cpp
         tests/unit/snapshot_csv_test.cpp
+        tests/unit/portfolio_test.cpp
         tests/fuzz/itch_random_bytes_test.cpp
         tests/recovery/journal_test.cpp
         tests/recovery/replay_recovery_test.cpp

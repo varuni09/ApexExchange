@@ -171,3 +171,17 @@ TEST(JournalPipeline, DestructorDrainsAndJoins) {
     }  // ~JournalPipeline -> stop(): must drain all 50 and join
     EXPECT_EQ(sink.recs.size(), 50u);
 }
+
+TEST(JournalPipeline, ConfigurableBatchSizeBoundsCommandsPerSync) {
+    MemSink sink;
+    auto pipe = std::make_unique<JournalPipeline<MemSink, 16>>(sink, 4);
+    for (uint64_t i = 0; i < 10; ++i) {  // queued before start: batches are deterministic (4, 4, 2)
+        const auto p = idx_payload(i);
+        ASSERT_EQ(pipe->submit(1, p.data(), p.size()).ticket, i + 1);
+    }
+    pipe->start();
+    pipe->stop();
+    EXPECT_EQ(pipe->syncs(), 3u);
+    EXPECT_EQ(pipe->durable(), 10u);
+    EXPECT_EQ(sink.recs.size(), 10u);
+}
