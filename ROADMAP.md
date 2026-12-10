@@ -14,4 +14,4 @@
 | 7 | Journal, snapshots, recovery, kill -9 tests | Done (process crash only; no power-loss testing) |
 | 7b | Fault-injection suite across modules (tracked in docs/reliability.md) | In progress |
 | 8 | Strategy simulation: portfolio tracker, seeded simulator, TWAP, market maker, experiment 010 | Done (synthetic flow only) |
-| 9 | perf stat evidence, native Linux reruns, README results table, demo video | Planned |
+| 9 | Hardware counters (perf stat) and native Linux reruns | Blocked: perf is not available for the WSL2 kernel (checked 2026-12-10). Demo video dropped. |
