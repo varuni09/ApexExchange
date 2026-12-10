@@ -59,6 +59,13 @@ operation 49.
 CI builds and tests with GCC and Clang in Debug and Release, plus a run under
 AddressSanitizer and UndefinedBehaviorSanitizer.
 
+## What this project demonstrates
+
+- **Correctness:** a fast order book checked against an independent reference engine on randomized streams, plus a full-day Nasdaq ITCH replay (268.7 M messages, 0 parse errors).
+- **Durability engineering:** an append-only CRC-protected journal, snapshots, recovery, and `kill -9` tests showing that acknowledged commands are not lost in the group-commit and pipeline modes.
+- **Measured performance work:** allocation experiments with hypotheses, baselines and stated limits, including results that did not hold (pool allocator slower than malloc; an earlier pipeline comparison that did not reproduce).
+- **Honest limits:** WSL2 only, synthetic workloads, power loss untested. See [docs/reliability.md](docs/reliability.md).
+
 ## Results
 
 All numbers: Intel i5-1334U laptop, Ubuntu 24.04 on WSL2, g++ 13.3, Release, no CPU pinning, synthetic workloads unless stated.
