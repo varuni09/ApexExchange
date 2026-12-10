@@ -82,6 +82,7 @@ if(APEX_BUILD_TESTS)
         tests/unit/market_snapshot_test.cpp
         tests/unit/snapshot_csv_test.cpp
         tests/unit/portfolio_test.cpp
+        tests/unit/strategy_sim_test.cpp
         tests/fuzz/itch_random_bytes_test.cpp
         tests/recovery/journal_test.cpp
         tests/recovery/replay_recovery_test.cpp
@@ -145,3 +146,6 @@ target_link_libraries(apex_queue_bench PRIVATE Threads::Threads)
 
 add_executable(apex_kill9_client apps/kill9_client/main.cpp)
 target_link_libraries(apex_kill9_client PRIVATE apex_core)
+
+add_executable(apex_strategy_sim apps/strategy_sim/main.cpp)
+target_link_libraries(apex_strategy_sim PRIVATE apex_core)
