@@ -76,6 +76,7 @@ if(APEX_BUILD_TESTS)
         tests/unit/snapshot_csv_test.cpp
         tests/fuzz/itch_random_bytes_test.cpp
         tests/recovery/journal_test.cpp
+        tests/recovery/replay_recovery_test.cpp
     )
     target_include_directories(apex_tests PRIVATE tests)
     target_link_libraries(apex_tests PRIVATE apex_core GTest::gtest_main)
