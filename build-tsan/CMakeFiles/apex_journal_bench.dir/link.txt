@@ -1,0 +1,1 @@
+/usr/bin/c++ -fsanitize=thread -fno-omit-frame-pointer -g CMakeFiles/apex_journal_bench.dir/apps/journal_bench/main.cpp.o -o apex_journal_bench  libapex_core.a 

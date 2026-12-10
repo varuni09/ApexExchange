@@ -19,6 +19,7 @@ add_library(apex_core
     src/analytics/snapshot_csv.cpp
     src/persistence/journal.cpp
     src/persistence/snapshot.cpp
+    src/networking/server.cpp
 )
 target_include_directories(apex_core PUBLIC include)
 target_compile_options(apex_core PRIVATE ${APEX_WARNINGS})
@@ -79,6 +80,7 @@ if(APEX_BUILD_TESTS)
         tests/recovery/journal_test.cpp
         tests/recovery/replay_recovery_test.cpp
         tests/recovery/snapshot_recovery_test.cpp
+        tests/integration/server_test.cpp
     )
     target_include_directories(apex_tests PRIVATE tests)
     target_link_libraries(apex_tests PRIVATE apex_core GTest::gtest_main)
@@ -112,3 +114,8 @@ endif()
 add_executable(apex_journal_bench apps/journal_bench/main.cpp)
 target_link_libraries(apex_journal_bench PRIVATE apex_core)
 target_compile_options(apex_journal_bench PRIVATE ${APEX_WARNINGS})
+
+# TCP exchange server (Phase 6)
+add_executable(apex_exchange_server apps/exchange_server/main.cpp)
+target_link_libraries(apex_exchange_server PRIVATE apex_core)
+target_compile_options(apex_exchange_server PRIVATE ${APEX_WARNINGS})
