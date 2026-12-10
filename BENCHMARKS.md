@@ -167,3 +167,9 @@ p99 58.7 us; engine-only p50 63 ns, p99 227 ns; closed-loop 30 k commands/s. WSL
 ## Pipelined throughput (Phase 6c)
 Details and caveats: `docs/engineering-reports/phase6c-pipeline-throughput.md`. Medians over 15 runs, window W=1000: buffered 1.45 M cmds/s,
 sync every 100: 109 k/s, sync every command: 1.4 k/s. W=1 buffered reproduces the 6b closed loop (29.6 k/s). WSL2, localhost, one client, not idle.
+
+## Group commit (experiment 004)
+Median of 15 runs, WSL2 virtual disk. Full table and limits: `docs/experiments/004-group-commit.md`.
+- sync-per-command, W=1000: 572 cmds/s
+- group commit, W=1000: 312,387 cmds/s (about 545x)
+- buffered, no fsync, W=1000: 1,312,102 cmds/s (upper bound)
