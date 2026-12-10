@@ -16,3 +16,4 @@ build/
 build-*/
 snapshots.csv
 snapshots_full_day.csv
+.vscode/
