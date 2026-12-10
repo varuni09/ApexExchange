@@ -8,6 +8,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <cerrno>
 #include <cstring>
 
@@ -16,6 +17,7 @@ namespace {
 
 namespace pd = persistence::detail;
 constexpr size_t kMaxPendingOut = 1u << 20;
+constexpr size_t kMaxPendingAcks = 65536;
 constexpr int kMaxReadsPerEvent = 16;
 
 bool decode_order(const std::vector<uint8_t>& pl, Order& o) {
@@ -93,6 +95,7 @@ void Server::accept_all() {
         if (!ctl(EPOLL_CTL_ADD, fd, EPOLLIN)) { ::close(fd); continue; }
         Conn& c = conns_[fd];
         c.fd = fd;
+        c.id = next_conn_id_++;
     }
 }
 
@@ -106,23 +109,31 @@ void Server::reject(Conn& c, uint8_t type, uint8_t reason) {
     append_frame(c.out, kMsgReject, {type, reason});
 }
 
-bool Server::journal_append(uint16_t type, const std::vector<uint8_t>& payload) {
-    if (!journal_) return true;
-    if (journal_->append(type, payload.data(), payload.size()) == 0) return false;
+Server::JournalResult Server::journal_append(uint16_t type, const std::vector<uint8_t>& payload) {
+    if (pipe_) {
+        const auto r = pipe_->submit(type, payload.data(), payload.size());
+        if (r.status == JournalPipe::Submit::Queued) return JournalResult::Ok;
+        if (r.status == JournalPipe::Submit::Full) return JournalResult::Busy;
+        return JournalResult::Fatal;  // Failed or TooLarge
+    }
+    if (!journal_) return JournalResult::Ok;
+    if (journal_->append(type, payload.data(), payload.size()) == 0) return JournalResult::Fatal;
     unsynced_ = true;
     if (sync_every_ > 0 && ++since_sync_ >= sync_every_) {
         since_sync_ = 0;
-        if (!journal_->sync()) return false;
+        if (!journal_->sync()) return JournalResult::Fatal;
     }
-    return true;
+    return JournalResult::Ok;
 }
 
 bool Server::handle_frame(Conn& c, const Frame& f) {
     if (f.type == kMsgNewOrder) {
         Order o{};
         if (!decode_order(f.payload, o)) { reject(c, f.type, 1); return true; }
-        if (journal_ && !journal_append(persistence::kTypeNewOrder, f.payload))
+        if (const JournalResult jr = journal_append(persistence::kTypeNewOrder, f.payload); jr != JournalResult::Ok) {
+            if (jr == JournalResult::Busy) { reject(c, f.type, 3); return true; }  // backpressure
             return false;  // cannot journal: do not apply, drop the client
+        }
         trades_.clear();
         const SubmitSummary s = book_.submit(o, trades_);
         std::vector<uint8_t> ack;
@@ -145,8 +156,10 @@ bool Server::handle_frame(Conn& c, const Frame& f) {
     }
     if (f.type == kMsgCancel) {
         if (f.payload.size() != persistence::kCancelSize) { reject(c, f.type, 1); return true; }
-        if (journal_ && !journal_append(persistence::kTypeCancel, f.payload))
+        if (const JournalResult jr = journal_append(persistence::kTypeCancel, f.payload); jr != JournalResult::Ok) {
+            if (jr == JournalResult::Busy) { reject(c, f.type, 3); return true; }
             return false;
+        }
         const uint64_t id = pd::get(f.payload.data(), 8);
         const bool found = book_.cancel(id);
         std::vector<uint8_t> ack;
@@ -175,9 +188,17 @@ bool Server::on_readable(Conn& c) {
         const DecodeStatus st = c.dec.next(f);
         if (st == DecodeStatus::NeedMore) break;
         if (st == DecodeStatus::Error) return false;
+        const size_t before = c.out.size();
         if (!handle_frame(c, f)) return false;
+        if (pipe_ && c.out.size() > before) {
+            // Hold this frame's responses until everything accepted so far is durable.
+            if (pending_.size() >= kMaxPendingAcks) return false;
+            pending_.push_back(PendingAck{pipe_->accepted(), c.fd, c.id,
+                                          std::vector<uint8_t>(c.out.begin() + static_cast<std::ptrdiff_t>(before), c.out.end())});
+            c.out.resize(before);
+        }
     }
-    if (group_commit_ && unsynced_) {
+    if (group_commit_ && unsynced_ && journal_) {
         unsynced_ = false;
         if (!journal_->sync()) return false;  // not durable: close without sending any ack
     }
@@ -203,10 +224,37 @@ bool Server::flush(Conn& c) {
     return true;
 }
 
+void Server::release_acks() {
+    if (!pipe_ || pending_.empty()) return;
+    const uint64_t durable = pipe_->durable();
+    std::vector<int> touched;
+    while (!pending_.empty() && pending_.front().ticket <= durable) {
+        PendingAck& p = pending_.front();
+        auto it = conns_.find(p.fd);
+        if (it != conns_.end() && it->second.id == p.conn_id) {
+            Conn& c = it->second;
+            c.out.insert(c.out.end(), p.bytes.begin(), p.bytes.end());
+            touched.push_back(p.fd);
+        }
+        pending_.pop_front();
+    }
+    std::sort(touched.begin(), touched.end());
+    touched.erase(std::unique(touched.begin(), touched.end()), touched.end());
+    for (const int fd : touched) {
+        auto it = conns_.find(fd);
+        if (it != conns_.end() && !flush(it->second)) close_conn(fd);
+    }
+}
+
 void Server::run() {
     epoll_event evs[64];
     while (!stopping_.load()) {
-        const int n = ::epoll_wait(ep_, evs, 64, -1);
+        if (pipe_ && pipe_->failed()) {
+            error_ = "journal pipeline failed; unacknowledged commands are not durable";
+            break;
+        }
+        // While acks are pending, poll (timeout 0) so they are released as soon as durable() advances.
+        const int n = ::epoll_wait(ep_, evs, 64, pending_.empty() ? -1 : 0);
         if (n < 0) {
             if (errno == EINTR) continue;
             break;
@@ -228,6 +276,7 @@ void Server::run() {
             }
             if (!keep) close_conn(fd);
         }
+        release_acks();
     }
 }
 

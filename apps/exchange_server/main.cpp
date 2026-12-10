@@ -1,9 +1,11 @@
-// Usage: apex_exchange_server <port> <journal path>
+// Usage: apex_exchange_server <port> <journal path> [--group-commit | --sync-every N | --pipeline]
 // If the journal exists, the book is rebuilt from it before serving. Ctrl-C stops the server.
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <memory>
+#include <string>
 #include <vector>
 
 #include "apex/networking/server.hpp"
@@ -15,8 +17,14 @@ void on_signal(int) { if (g_server) g_server->stop(); }
 }  // namespace
 
 int main(int argc, char** argv) {
-    const bool gc = (argc == 4 && std::string(argv[3]) == "--group-commit");
-    if (argc != 3 && !gc && !(argc == 5 && std::string(argv[3]) == "--sync-every")) { std::fprintf(stderr, "usage: %s <port> <journal path>\n", argv[0]); return 2; }
+    const std::string mode = argc >= 4 ? argv[3] : "";
+    const bool gc = (mode == "--group-commit" && argc == 4);
+    const bool pl = (mode == "--pipeline" && argc == 4);
+    const bool se = (mode == "--sync-every" && argc == 5);
+    if (argc < 3 || (argc > 3 && !gc && !pl && !se)) {
+        std::fprintf(stderr, "usage: %s <port> <journal path> [--group-commit | --sync-every N | --pipeline]\n", argv[0]);
+        return 2;
+    }
     const auto port = static_cast<uint16_t>(std::atoi(argv[1]));
     const std::string jpath = argv[2];
 
@@ -37,16 +45,31 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "journal open failed: %s\n", journal.error().c_str());
         return 1;
     }
-    apex::net::Server server(book, &journal);
+    std::unique_ptr<apex::net::JournalPipe> pipe;  // declared after journal: destroyed first
+    apex::net::Server server(book, pl ? nullptr : &journal);
     if (!server.listen_on(port)) { std::fprintf(stderr, "listen failed: %s\n", server.error().c_str()); return 1; }
-    if (argc == 5) server.set_sync_every(static_cast<uint32_t>(std::atoi(argv[4])));
+    if (se) server.set_sync_every(static_cast<uint32_t>(std::atoi(argv[4])));
     if (gc) server.set_group_commit(true);
+    if (pl) {
+        pipe = std::make_unique<apex::net::JournalPipe>(journal);
+        pipe->start();
+        server.set_pipeline(pipe.get());
+    }
     g_server = &server;
     std::signal(SIGINT, on_signal);
     std::signal(SIGTERM, on_signal);
-    std::printf("listening on 127.0.0.1:%u\n", server.port());
+    std::printf("listening on 127.0.0.1:%u%s\n", server.port(), pl ? " (pipeline mode)" : "");
     std::fflush(stdout);
     server.run();
+    int rc = 0;
+    if (!server.error().empty()) { std::fprintf(stderr, "server error: %s\n", server.error().c_str()); rc = 1; }
+    if (pipe) {
+        pipe->stop();
+        std::printf("pipeline: durable=%llu syncs=%llu failed=%d\n",
+                    static_cast<unsigned long long>(pipe->durable()),
+                    static_cast<unsigned long long>(pipe->syncs()), pipe->failed() ? 1 : 0);
+        if (pipe->failed()) rc = 1;
+    }
     std::printf("stopped; %zu resting orders\n", book.order_count());
-    return 0;
+    return rc;
 }

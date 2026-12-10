@@ -1,19 +1,32 @@
 #pragma once
 #include <atomic>
 #include <cstdint>
+#include <deque>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
+#include "apex/concurrency/journal_pipeline.hpp"
 #include "apex/networking/wire.hpp"
 #include "apex/orderbook/order_book.hpp"
 #include "apex/persistence/journal.hpp"
 
 namespace apex::net {
 
-// Single-threaded epoll server on 127.0.0.1. The book and the journal are touched only by run().
-// Ack policy: a command is journaled (write(), no fsync unless the journal is in Durable mode)
+using JournalPipe = concurrency::JournalPipeline<persistence::JournalWriter, 4096>;
+
+// Single-threaded epoll server on 127.0.0.1. The book is touched only by run().
+//
+// Direct mode (default): a command is journaled (write(), fsync per sync_every / group_commit)
 // BEFORE it is applied and before any response is queued.
+//
+// Pipeline mode (set_pipeline): the server thread is the single producer into a JournalPipeline.
+// A command is submitted to the pipeline BEFORE it is applied. Every response produced for a client
+// is held in a FIFO and released only when pipeline.durable() >= the ticket of the latest accepted
+// command at that moment, so no client sees an ack for a command that is not yet synced.
+// Queue full  -> Reject(reason 3), command neither applied nor journaled.
+// Pipeline failed -> acks are withheld and run() returns with error() set.
+//
 // A client whose unsent output exceeds 1 MiB, or that sends a bad frame header, is disconnected.
 class Server {
 public:
@@ -29,15 +42,24 @@ public:
     const std::string& error() const { return error_; }
     void set_sync_every(uint32_t n) { sync_every_ = n; }
     void set_group_commit(bool on) { group_commit_ = on; }
+    void set_pipeline(JournalPipe* p) { pipe_ = p; }  // must be started; server is its only producer
 
 private:
     struct Conn {
         int fd = -1;
+        uint64_t id = 0;
         FrameDecoder dec;
         std::vector<uint8_t> out;
         size_t out_pos = 0;
         bool want_out = false;
     };
+    struct PendingAck {
+        uint64_t ticket;
+        int fd;
+        uint64_t conn_id;
+        std::vector<uint8_t> bytes;
+    };
+    enum class JournalResult { Ok, Busy, Fatal };
 
     bool fail(const char* what);
     bool ctl(int op, int fd, uint32_t events);
@@ -46,17 +68,21 @@ private:
     bool handle_frame(Conn& c, const Frame& f);
     bool flush(Conn& c);
     void close_conn(int fd);
+    void release_acks();
     static void reject(Conn& c, uint8_t type, uint8_t reason);
-    bool journal_append(uint16_t type, const std::vector<uint8_t>& payload);
+    JournalResult journal_append(uint16_t type, const std::vector<uint8_t>& payload);
 
     OrderBook& book_;
     persistence::JournalWriter* journal_;
+    JournalPipe* pipe_ = nullptr;
     int listen_fd_ = -1;
     int ep_ = -1;
     int stop_fd_ = -1;
     uint16_t port_ = 0;
     std::atomic<bool> stopping_{false};
     std::unordered_map<int, Conn> conns_;
+    std::deque<PendingAck> pending_;
+    uint64_t next_conn_id_ = 1;
     std::vector<Trade> trades_;
     std::string error_;
     uint32_t sync_every_ = 0;
