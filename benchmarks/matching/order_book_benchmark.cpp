@@ -9,12 +9,14 @@
 #include <benchmark/benchmark.h>
 
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 namespace {
 
 using apex::Order;
 using apex::OrderBook;
+using apex::PooledOrderBook;
 using apex::OrderType;
 using apex::Side;
 using apex::testing::Operation;
@@ -85,6 +87,47 @@ void BM_MixedWorkloadTradeBuffer(benchmark::State& state) {
     state.SetItemsProcessed(static_cast<std::int64_t>(state.iterations() * count));
 }
 BENCHMARK(BM_MixedWorkloadTradeBuffer)->Args({100'000, 100'000})->Unit(benchmark::kMillisecond);
+
+// Experiment 005: the same mixed workload and reused trade buffer for both node-allocation
+// policies, so the only difference is where list/map/hash nodes come from.
+// The book is built and destroyed OUTSIDE the timed region: otherwise freeing ~85,000 nodes one by
+// one at the end of every iteration would be charged to the standard book and not to the pool.
+// The pool's own growth (new chunks while the book fills up) IS inside the timed region.
+template <class Book>
+void BM_NodeAllocation(benchmark::State& state) {
+    const auto count = static_cast<std::size_t>(state.range(0));
+    const auto capacity = static_cast<std::size_t>(state.range(1));  // index capacity hint
+    const std::vector<Operation> ops = make_operations(42, count);
+
+    for (auto _ : state) {
+        state.PauseTiming();
+        auto book = std::make_unique<Book>(capacity);
+        std::vector<apex::Trade> trades;
+        trades.reserve(64);  // large enough that it never grows: growth is not what is compared
+        state.ResumeTiming();
+
+        for (const Operation& op : ops) {
+            if (op.kind == Operation::Kind::Submit) {
+                trades.clear();
+                auto summary = book->submit(op.order, trades);
+                benchmark::DoNotOptimize(summary);
+                benchmark::DoNotOptimize(trades.data());
+            } else {
+                bool cancelled = book->cancel(op.cancel_id);
+                benchmark::DoNotOptimize(cancelled);
+            }
+        }
+
+        state.PauseTiming();
+        book.reset();  // teardown not timed
+        state.ResumeTiming();
+    }
+    state.SetItemsProcessed(static_cast<std::int64_t>(state.iterations() * count));
+}
+BENCHMARK_TEMPLATE(BM_NodeAllocation, OrderBook)
+    ->Name("BM_Nodes_Standard")->Args({100'000, 100'000})->Unit(benchmark::kMillisecond);
+BENCHMARK_TEMPLATE(BM_NodeAllocation, PooledOrderBook)
+    ->Name("BM_Nodes_Pooled")->Args({100'000, 100'000})->Unit(benchmark::kMillisecond);
 
 // Insert-only: limit orders that never cross (bids below $100, asks above),
 // so this isolates the cost of resting an order in the book.

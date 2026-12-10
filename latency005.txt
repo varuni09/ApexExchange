@@ -1,0 +1,72 @@
+ApexExchange latency benchmark
+  CPU:        13th Gen Intel(R) Core(TM) i5-1334U
+  Compiler:   13.3.0
+  Workload:   mixed random stream (see random_operations.hpp), seed 42
+  Index capacity hint: 100000
+  Trade buffer:        reused by caller
+  Operations: 1000000 per run, 5 measured runs + 1 warm-up
+  Clock overhead (median of 2 back-to-back reads): 15 ns  <- included in every sample below
+
+run          ops/sec      p50      p95      p99     p99.9        max   (latencies in ns)
+1            9187470       73      208      328       617     473514   trades=656705
+2            9691676       71      194      305       551     351461   trades=656705
+3            7764671       76      326      523       961     158679   trades=656705
+4            9424965       71      200      332       715     116592   trades=656705
+5            9568695       71      199      317       573     187835   trades=656705
+
+Note: ops/sec here includes per-operation timing overhead, so it is lower
+than the Google Benchmark throughput figure. Report both, labelled.
+ApexExchange latency benchmark
+  CPU:        13th Gen Intel(R) Core(TM) i5-1334U
+  Compiler:   13.3.0
+  Workload:   mixed random stream (see random_operations.hpp), seed 42
+  Index capacity hint: 100000
+  Trade buffer:        reused by caller
+  Operations: 1000000 per run, 5 measured runs + 1 warm-up
+  Clock overhead (median of 2 back-to-back reads): 15 ns  <- included in every sample below
+
+run          ops/sec      p50      p95      p99     p99.9        max   (latencies in ns)
+1            8433274       73      252      423       769     263602   trades=656705
+2            8426296       73      257      424       754     136087   trades=656705
+3            8568950       73      250      414       739     197231   trades=656705
+4            8393824       74      260      428       748     229265   trades=656705
+5            8797863       73      236      384       678      94868   trades=656705
+
+Note: ops/sec here includes per-operation timing overhead, so it is lower
+than the Google Benchmark throughput figure. Report both, labelled.
+ApexExchange latency benchmark
+  CPU:        13th Gen Intel(R) Core(TM) i5-1334U
+  Compiler:   13.3.0
+  Workload:   mixed random stream (see random_operations.hpp), seed 42
+  Index capacity hint: 100000
+  Trade buffer:        reused by caller
+  Operations: 1000000 per run, 5 measured runs + 1 warm-up
+  Clock overhead (median of 2 back-to-back reads): 15 ns  <- included in every sample below
+
+run          ops/sec      p50      p95      p99     p99.9        max   (latencies in ns)
+1            9380139       73      197      313       597     313543   trades=656705
+2            8286020       76      253      434       755     331751   trades=656705
+3            9879836       71      185      286       541     264887   trades=656705
+4            9793082       71      189      295       548     100431   trades=656705
+5            9930440       71      186      289       533      86690   trades=656705
+
+Note: ops/sec here includes per-operation timing overhead, so it is lower
+than the Google Benchmark throughput figure. Report both, labelled.
+ApexExchange latency benchmark
+  CPU:        13th Gen Intel(R) Core(TM) i5-1334U
+  Compiler:   13.3.0
+  Workload:   mixed random stream (see random_operations.hpp), seed 42
+  Index capacity hint: 100000
+  Trade buffer:        reused by caller
+  Operations: 1000000 per run, 5 measured runs + 1 warm-up
+  Clock overhead (median of 2 back-to-back reads): 15 ns  <- included in every sample below
+
+run          ops/sec      p50      p95      p99     p99.9        max   (latencies in ns)
+1            9104850       72      211      351       635    1444225   trades=656705
+2           10260658       69      175      272       517      76690   trades=656705
+3            9548477       72      200      318       571     160478   trades=656705
+4            9745096       71      193      303       555     190346   trades=656705
+5            9961880       71      185      288       532      70082   trades=656705
+
+Note: ops/sec here includes per-operation timing overhead, so it is lower
+than the Google Benchmark throughput figure. Report both, labelled.

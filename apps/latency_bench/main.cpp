@@ -1,6 +1,6 @@
 // Per-operation latency measurement for OrderBook.
 //
-// Usage: apex_latency_bench [operations=1000000] [runs=5] [seed=42] [index_capacity=0] [reuse_trade_buffer=0]
+// Usage: apex_latency_bench [operations=1000000] [runs=5] [seed=42] [index_capacity=0] [reuse_trade_buffer=0] [pooled_nodes=0]
 //
 // Method:
 //  1. Pre-generate the whole operation stream (not timed).
@@ -37,8 +37,9 @@ struct RunResult {
     std::uint64_t trades = 0;
 };
 
+template <class Book>
 RunResult run_once(const std::vector<Operation>& ops, std::size_t capacity, bool reuse_buffer) {
-    apex::OrderBook book(capacity);
+    Book book(capacity);
     std::vector<apex::Trade> trade_buffer;  // used only when reuse_buffer is true
     RunResult result;
     result.latencies_ns.reserve(ops.size());
@@ -104,6 +105,7 @@ int main(int argc, char** argv) {
     const std::uint64_t seed = argc > 3 ? std::strtoull(argv[3], nullptr, 10) : 42;
     const std::size_t capacity = argc > 4 ? std::strtoull(argv[4], nullptr, 10) : 0;
     const bool reuse_buffer = argc > 5 && std::strtoull(argv[5], nullptr, 10) != 0;
+    const bool pooled = argc > 6 && std::strtoull(argv[6], nullptr, 10) != 0;
 
     if (operations == 0 || runs <= 0) {
         std::cerr << "usage: apex_latency_bench [operations>0] [runs>0] [seed]\n";
@@ -123,11 +125,16 @@ int main(int argc, char** argv) {
               << "  Workload:   mixed random stream (see random_operations.hpp), seed " << seed << '\n'
               << "  Index capacity hint: " << capacity << '\n'
               << "  Trade buffer:        " << (reuse_buffer ? "reused by caller" : "fresh vector per order") << '\n'
+              << "  Node allocation:     " << (pooled ? "pooled (std::pmr pool)" : "standard (malloc)") << '\n'
               << "  Operations: " << operations << " per run, " << runs << " measured runs + 1 warm-up\n"
               << "  Clock overhead (median of 2 back-to-back reads): "
               << measure_clock_overhead_ns() << " ns  <- included in every sample below\n\n";
 
-    run_once(ops, capacity, reuse_buffer);  // warm-up, discarded
+    auto run = [&] {
+        return pooled ? run_once<apex::PooledOrderBook>(ops, capacity, reuse_buffer)
+                      : run_once<apex::OrderBook>(ops, capacity, reuse_buffer);
+    };
+    run();  // warm-up, discarded
 
     std::cout << std::left << std::setw(6) << "run" << std::right
               << std::setw(14) << "ops/sec" << std::setw(9) << "p50" << std::setw(9) << "p95"
@@ -135,7 +142,7 @@ int main(int argc, char** argv) {
               << "   (latencies in ns)\n";
 
     for (int r = 1; r <= runs; ++r) {
-        const RunResult result = run_once(ops, capacity, reuse_buffer);
+        const RunResult result = run();
         const auto ops_per_sec = static_cast<std::uint64_t>(static_cast<double>(operations) / result.total_seconds);
         std::cout << std::left << std::setw(6) << r << std::right
                   << std::setw(14) << ops_per_sec

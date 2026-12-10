@@ -67,11 +67,19 @@ void match_against(SideMap& book_side, Index& index, Order& incoming,
 
 }  // namespace
 
-OrderBook::OrderBook(std::size_t expected_orders) {
+template <class Nodes>
+BasicOrderBook<Nodes>::BasicOrderBook(std::size_t expected_orders)
+    : bids_(std::greater<>{},
+            Nodes::template allocator<std::pair<const std::int64_t, Level>>(resource_)),
+      asks_(std::less<std::int64_t>{},
+            Nodes::template allocator<std::pair<const std::int64_t, Level>>(resource_)),
+      index_(0, std::hash<std::uint64_t>{}, std::equal_to<std::uint64_t>{},
+             Nodes::template allocator<std::pair<const std::uint64_t, Location>>(resource_)) {
     index_.reserve(expected_orders);  // reserve(0) is a no-op
 }
 
-SubmitSummary OrderBook::submit(const Order& order, std::vector<Trade>& trades) {
+template <class Nodes>
+SubmitSummary BasicOrderBook<Nodes>::submit(const Order& order, std::vector<Trade>& trades) {
     SubmitSummary result;
 
     if (!is_valid(order)) {
@@ -109,7 +117,8 @@ SubmitSummary OrderBook::submit(const Order& order, std::vector<Trade>& trades) 
     return result;
 }
 
-SubmitResult OrderBook::submit(const Order& order) {
+template <class Nodes>
+SubmitResult BasicOrderBook<Nodes>::submit(const Order& order) {
     SubmitResult result;
     const SubmitSummary summary = submit(order, result.trades);
     result.status = summary.status;
@@ -119,13 +128,15 @@ SubmitResult OrderBook::submit(const Order& order) {
     return result;
 }
 
-void OrderBook::rest(const Order& order) {
+template <class Nodes>
+void BasicOrderBook<Nodes>::rest(const Order& order) {
     Level& level = (order.side == Side::Buy) ? bids_[order.price] : asks_[order.price];
     level.push_back(order);  // newest order goes to the back of the queue
     index_.emplace(order.id, Location{order.side, order.price, std::prev(level.end())});
 }
 
-bool OrderBook::cancel(std::uint64_t order_id) {
+template <class Nodes>
+bool BasicOrderBook<Nodes>::cancel(std::uint64_t order_id) {
     const auto found = index_.find(order_id);
     if (found == index_.end()) {
         return false;
@@ -149,21 +160,24 @@ bool OrderBook::cancel(std::uint64_t order_id) {
     return true;
 }
 
-std::optional<std::int64_t> OrderBook::best_bid() const {
+template <class Nodes>
+std::optional<std::int64_t> BasicOrderBook<Nodes>::best_bid() const {
     if (bids_.empty()) {
         return std::nullopt;
     }
     return bids_.begin()->first;
 }
 
-std::optional<std::int64_t> OrderBook::best_ask() const {
+template <class Nodes>
+std::optional<std::int64_t> BasicOrderBook<Nodes>::best_ask() const {
     if (asks_.empty()) {
         return std::nullopt;
     }
     return asks_.begin()->first;
 }
 
-std::optional<std::int64_t> OrderBook::spread() const {
+template <class Nodes>
+std::optional<std::int64_t> BasicOrderBook<Nodes>::spread() const {
     const auto bid = best_bid();
     const auto ask = best_ask();
     if (!bid || !ask) {
@@ -172,7 +186,8 @@ std::optional<std::int64_t> OrderBook::spread() const {
     return *ask - *bid;
 }
 
-std::vector<Order> OrderBook::snapshot() const {
+template <class Nodes>
+std::vector<Order> BasicOrderBook<Nodes>::snapshot() const {
     std::vector<Order> orders;
     orders.reserve(index_.size());
     for (const auto& [price, level] : bids_) {
@@ -184,7 +199,8 @@ std::vector<Order> OrderBook::snapshot() const {
     return orders;
 }
 
-bool OrderBook::check_invariants() const {
+template <class Nodes>
+bool BasicOrderBook<Nodes>::check_invariants() const {
     // 1. Never crossed after matching.
     const auto bid = best_bid();
     const auto ask = best_ask();
@@ -225,7 +241,8 @@ bool OrderBook::check_invariants() const {
 
 namespace {
 
-std::uint64_t total_quantity(const std::list<Order>& level) {
+template <class LevelT>
+std::uint64_t total_quantity(const LevelT& level) {
     std::uint64_t total = 0;
     for (const Order& order : level) {
         total += order.quantity;
@@ -233,8 +250,9 @@ std::uint64_t total_quantity(const std::list<Order>& level) {
     return total;
 }
 
+template <class LevelT>
 void print_level(std::ostream& out, std::string_view label, std::int64_t price,
-                 const std::list<Order>& level) {
+                 const LevelT& level) {
     out << "  " << label << "  ";
     print_price(out, price);
     out << "  x " << total_quantity(level) << "  (" << level.size() << " orders)\n";
@@ -242,8 +260,9 @@ void print_level(std::ostream& out, std::string_view label, std::int64_t price,
 
 }  // namespace
 
-void OrderBook::print(std::ostream& out, std::size_t max_levels) const {
-    std::vector<decltype(asks_)::const_iterator> shown_asks;
+template <class Nodes>
+void BasicOrderBook<Nodes>::print(std::ostream& out, std::size_t max_levels) const {
+    std::vector<typename decltype(asks_)::const_iterator> shown_asks;
     for (auto it = asks_.begin(); it != asks_.end() && shown_asks.size() < max_levels; ++it) {
         shown_asks.push_back(it);
     }
@@ -264,5 +283,9 @@ void OrderBook::print(std::ostream& out, std::size_t max_levels) const {
         print_level(out, "BID", it->first, it->second);
     }
 }
+
+// The two supported allocation policies. Everything above is shared by both.
+template class BasicOrderBook<StdNodes>;
+template class BasicOrderBook<PooledNodes>;
 
 }  // namespace apex
