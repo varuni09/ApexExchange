@@ -1,5 +1,0 @@
-if(EXISTS "/home/varuni/ApexExchange/build-asan/apex_tests[1]_tests.cmake")
-  include("/home/varuni/ApexExchange/build-asan/apex_tests[1]_tests.cmake")
-else()
-  add_test(apex_tests_NOT_BUILT apex_tests_NOT_BUILT)
-endif()
