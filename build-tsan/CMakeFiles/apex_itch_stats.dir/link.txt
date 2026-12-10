@@ -1,1 +1,0 @@
-/usr/bin/c++ -fsanitize=thread -fno-omit-frame-pointer -g CMakeFiles/apex_itch_stats.dir/apps/itch_stats/main.cpp.o -o apex_itch_stats  libapex_core.a 

@@ -10,3 +10,5 @@ datasets/raw/
 # Generated market snapshots
 snapshots.csv
 snapshots_full_day.csv
+build/
+build-*/
