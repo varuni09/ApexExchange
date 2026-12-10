@@ -35,6 +35,26 @@ TEST(OrderBookCapacity, HintDoesNotLimitTheBook) {
     EXPECT_TRUE(small.check_invariants());
 }
 
+TEST_F(OrderBookTest, TradeBufferVersionAppendsAndDoesNotClear) {
+    book.submit(sell(1, 1'000'000, 10));
+    std::vector<Trade> trades;
+    trades.push_back(Trade{99, 98, 5, 1, Side::Sell});  // pre-existing entry must survive
+
+    const SubmitSummary summary = book.submit(buy(2, 1'000'000, 10), trades);
+    EXPECT_EQ(summary.status, SubmitStatus::Accepted);
+    EXPECT_EQ(summary.filled, 10u);
+    ASSERT_EQ(trades.size(), 2u);
+    EXPECT_EQ(trades[0].buy_order_id, 99u);
+    EXPECT_EQ(trades[1], (Trade{2, 1, 1'000'000, 10, Side::Buy}));
+}
+
+TEST_F(OrderBookTest, TradeBufferVersionLeavesBufferUntouchedOnRejection) {
+    std::vector<Trade> trades;
+    const SubmitSummary summary = book.submit(buy(1, 1'000'000, 0), trades);  // invalid
+    EXPECT_EQ(summary.status, SubmitStatus::RejectedInvalid);
+    EXPECT_TRUE(trades.empty());
+}
+
 TEST_F(OrderBookTest, EmptyBookHasNoPrices) {
     EXPECT_FALSE(book.best_bid().has_value());
     EXPECT_FALSE(book.best_ask().has_value());

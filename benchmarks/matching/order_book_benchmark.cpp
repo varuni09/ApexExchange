@@ -57,6 +57,35 @@ void BM_MixedWorkload(benchmark::State& state) {
 }
 BENCHMARK(BM_MixedWorkload)->Args({100'000, 0})->Args({100'000, 100'000})->Unit(benchmark::kMillisecond);
 
+// Identical workload to BM_MixedWorkload, but reuses one caller-owned trade buffer
+// instead of letting every submit() build a fresh std::vector<Trade>.
+void BM_MixedWorkloadTradeBuffer(benchmark::State& state) {
+    const auto count = static_cast<std::size_t>(state.range(0));
+    const auto capacity = static_cast<std::size_t>(state.range(1));  // index capacity hint
+    const std::vector<Operation> ops = make_operations(42, count);
+
+    for (auto _ : state) {
+        state.PauseTiming();
+        OrderBook book(capacity);
+        std::vector<apex::Trade> trades;  // grows to its high-water mark, then stays
+        state.ResumeTiming();
+
+        for (const Operation& op : ops) {
+            if (op.kind == Operation::Kind::Submit) {
+                trades.clear();  // keeps capacity
+                auto summary = book.submit(op.order, trades);
+                benchmark::DoNotOptimize(summary);
+                benchmark::DoNotOptimize(trades.data());
+            } else {
+                bool cancelled = book.cancel(op.cancel_id);
+                benchmark::DoNotOptimize(cancelled);
+            }
+        }
+    }
+    state.SetItemsProcessed(static_cast<std::int64_t>(state.iterations() * count));
+}
+BENCHMARK(BM_MixedWorkloadTradeBuffer)->Args({100'000, 100'000})->Unit(benchmark::kMillisecond);
+
 // Insert-only: limit orders that never cross (bids below $100, asks above),
 // so this isolates the cost of resting an order in the book.
 void BM_RestNonCrossing(benchmark::State& state) {

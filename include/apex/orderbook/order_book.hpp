@@ -39,6 +39,14 @@ struct SubmitResult {
     bool operator==(const SubmitResult&) const = default;
 };
 
+// Outcome of submit() without the trades, used together with a caller-owned trade buffer.
+struct SubmitSummary {
+    SubmitStatus status = SubmitStatus::Accepted;
+    std::uint32_t filled = 0;
+    std::uint32_t resting = 0;
+    std::uint32_t cancelled = 0;
+};
+
 std::string_view to_string(SubmitStatus status);
 void print_trade(std::ostream& out, const Trade& trade);
 
@@ -61,6 +69,11 @@ public:
     explicit OrderBook(std::size_t expected_orders = 0);
 
     SubmitResult submit(const Order& order);
+
+    // Same matching as above, but executed trades are APPENDED to `trades` (it is not
+    // cleared). A caller that clears and reuses one buffer avoids a heap allocation per order.
+    SubmitSummary submit(const Order& order, std::vector<Trade>& trades);
+
     bool cancel(std::uint64_t order_id);
 
     std::optional<std::int64_t> best_bid() const;

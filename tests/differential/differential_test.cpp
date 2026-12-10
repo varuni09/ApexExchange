@@ -19,11 +19,13 @@ struct RunStats {
 
 // Runs one seed through both engines. Stops at the FIRST difference so the
 // failure message points at the exact operation that diverged.
-void run_seed(std::uint64_t seed, int operation_count, std::size_t capacity, RunStats& stats) {
+void run_seed(std::uint64_t seed, int operation_count, std::size_t capacity, bool use_buffer_api,
+              RunStats& stats) {
     SCOPED_TRACE("seed = " + std::to_string(seed));
 
     OrderBook book(capacity);
     ReferenceEngine reference;
+    std::vector<Trade> trade_buffer;  // reused across operations when use_buffer_api is true
     testing::RandomOperations generator(seed);
 
     for (int i = 0; i < operation_count; ++i) {
@@ -32,7 +34,18 @@ void run_seed(std::uint64_t seed, int operation_count, std::size_t capacity, Run
         ++stats.operations;
 
         if (op.kind == testing::Operation::Kind::Submit) {
-            const SubmitResult fast = book.submit(op.order);
+            SubmitResult fast;
+            if (use_buffer_api) {
+                trade_buffer.clear();
+                const SubmitSummary summary = book.submit(op.order, trade_buffer);
+                fast.status = summary.status;
+                fast.filled = summary.filled;
+                fast.resting = summary.resting;
+                fast.cancelled = summary.cancelled;
+                fast.trades = trade_buffer;
+            } else {
+                fast = book.submit(op.order);
+            }
             const SubmitResult slow = reference.submit(op.order);
             ASSERT_EQ(fast, slow) << "submit results differ for order id " << op.order.id;
 
@@ -68,7 +81,7 @@ TEST(Differential, OrderBookMatchesReferenceEngine) {
         // The capacity hint is a performance setting only: behaviour must be identical
         // whether the index starts empty, tiny, or oversized.
         constexpr std::size_t kCapacities[] = {0, 8, 100'000};
-        run_seed(seed, kOperationsPerSeed, kCapacities[seed % 3], stats);
+        run_seed(seed, kOperationsPerSeed, kCapacities[seed % 3], seed % 2 == 0, stats);
         if (HasFatalFailure()) {
             return;  // stop at the first failing seed
         }

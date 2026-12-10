@@ -71,8 +71,8 @@ OrderBook::OrderBook(std::size_t expected_orders) {
     index_.reserve(expected_orders);  // reserve(0) is a no-op
 }
 
-SubmitResult OrderBook::submit(const Order& order) {
-    SubmitResult result;
+SubmitSummary OrderBook::submit(const Order& order, std::vector<Trade>& trades) {
+    SubmitSummary result;
 
     if (!is_valid(order)) {
         result.status = SubmitStatus::RejectedInvalid;
@@ -89,11 +89,11 @@ SubmitResult OrderBook::submit(const Order& order) {
     if (incoming.side == Side::Buy) {
         match_against(asks_, index_, incoming,
                       [&](std::int64_t ask) { return is_market || ask <= incoming.price; },
-                      result.trades);
+                      trades);
     } else {
         match_against(bids_, index_, incoming,
                       [&](std::int64_t bid) { return is_market || bid >= incoming.price; },
-                      result.trades);
+                      trades);
     }
 
     result.filled = order.quantity - incoming.quantity;
@@ -106,6 +106,16 @@ SubmitResult OrderBook::submit(const Order& order) {
             result.resting = incoming.quantity;
         }
     }
+    return result;
+}
+
+SubmitResult OrderBook::submit(const Order& order) {
+    SubmitResult result;
+    const SubmitSummary summary = submit(order, result.trades);
+    result.status = summary.status;
+    result.filled = summary.filled;
+    result.resting = summary.resting;
+    result.cancelled = summary.cancelled;
     return result;
 }
 
