@@ -90,7 +90,27 @@ the standard variant's worst p50 (73 ns). Raw output: `docs/benchmarks/raw/laten
 
 
 ## Were the hypotheses right?
-(to be filled after measuring)
+- **H1: refuted, and in the opposite direction.** Predicted 17% faster (range 8% to 28%);
+  measured 27.8% slower (Google Benchmark, CV under 2%). The reasoning assumed the pool would
+  save about 12 ns per node alloc/free pair; the pool instead cost about 12 ns more per pair
+  (13 ns per operation). The assumption that a free-list pop/push through `std::pmr` is cheaper
+  than glibc's thread-cached malloc/free did not hold here.
+- **H2: its trigger condition was met, but its conclusion is not established.** H2 said a gain
+  below 5% would point to pointer chasing and cache misses, not `malloc`. The result is
+  worse than "below 5%", so the trigger applies. However, a slowdown does not show that cache
+  misses are the main cost; it shows the pool added cost. No counters were collected (`perf` was
+  not available), so the pointer-chasing explanation remains untested.
+- **H3: refuted.** Predicted p50 5-12% faster and p99 8-18% faster; measured p50 +26.8% and
+  p99 +23.1% (slower). The "max unchanged" part was not analysed in this note (the max
+  column is in `docs/benchmarks/raw/latency005.txt`).
+- **H4: happened.** It gave a 20% probability that the pooled version would not be at least 3%
+  faster. It was not faster at all. The listed causes (virtual call, chunk growth, memory never
+  returned) are untested, so none can be named as the real cause.
+- **H5: untested.** Peak memory was not measured.
+
+Summary: the predictions were wrong on direction for H1 and H3. The 55% and 45% confidences were
+too high, and the shared assumption (that `std::pmr` pool allocation would beat glibc malloc here)
+was the error.
 
 ## Conclusion and next step
 Keep standard allocation as the default. The `std::pmr` pool made this workload about 28%
