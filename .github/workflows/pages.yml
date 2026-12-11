@@ -1,0 +1,82 @@
+name: Pages
+
+on:
+  push:
+    branches: [main]
+    paths: ['wasm/**', 'web/**', 'src/core/order.cpp', 'src/orderbook/**', 'include/apex/core/**', 'include/apex/orderbook/**', '.github/workflows/pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  EMSDK_VERSION: 3.1.74
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Native build of the WebAssembly interface and its tests
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j --target apex_wasm_api_test apex_wasm_scenario
+          ctest --test-dir build -R WasmApi --output-on-failure
+
+      - name: Install Emscripten (pinned)
+        run: |
+          git clone --depth 1 --branch "$EMSDK_VERSION" https://github.com/emscripten-core/emsdk.git "$HOME/emsdk"
+          "$HOME/emsdk/emsdk" install "$EMSDK_VERSION"
+          "$HOME/emsdk/emsdk" activate "$EMSDK_VERSION"
+
+      - name: Build WebAssembly module
+        run: |
+          source "$HOME/emsdk/emsdk_env.sh"
+          em++ --version | head -1
+          wasm/build.sh
+
+      - name: Node checks and native-vs-WebAssembly comparison (a mismatch stops the deploy)
+        run: |
+          node wasm/verify.mjs
+          wasm/compare.sh
+
+      - name: Assemble the static site
+        run: |
+          mkdir -p _site/dist
+          cp wasm/demo.html _site/index.html
+          cp wasm/engine.mjs _site/
+          cp wasm/dist/apex_engine.mjs wasm/dist/apex_engine.wasm _site/dist/
+          touch _site/.nojekyll
+          ls -lR _site
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: Smoke test the public URL (page and WebAssembly file must both be served)
+        run: |
+          url="${{ steps.deployment.outputs.page_url }}"
+          for i in $(seq 1 20); do
+            if curl -fsS -o /dev/null "$url" && curl -fsS -o /dev/null -w "wasm: %{http_code} %{content_type}\n" "${url}dist/apex_engine.wasm"; then
+              echo "OK: $url"; exit 0
+            fi
+            sleep 6
+          done
+          echo "public URL did not serve the page and the wasm file"; exit 1
