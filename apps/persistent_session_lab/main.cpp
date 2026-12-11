@@ -21,6 +21,7 @@
 #ifdef APEX_SOUP
 #include "soup.hpp"
 #include "mold_feed.hpp"
+#include "ouch_output.hpp"
 #include <chrono>
 #include <deque>
 #endif
@@ -68,7 +69,7 @@ struct Session {U next=1;int fd=-1;V last_request,last_reply;
 };
 struct Client {int fd;N owner=0;V in,out;std::size_t sent=0;
 #ifdef APEX_SOUP
-    bool soup=false,closing=false;
+    bool soup=false,closing=false;unsigned output_mode=0;
     std::chrono::steady_clock::time_point last_rx=std::chrono::steady_clock::now(),last_tx=last_rx;
 #endif
     explicit Client(int f):fd(f){in.reserve(max_frame+2);}};
@@ -88,7 +89,7 @@ class Server {
 #endif
     U crash_at_;
 #ifdef APEX_SOUP
-    persistent_lab::MoldFeed feed_;persistent_lab::MoldSocket feed_socket_;std::vector<V> feed_packets_;U feed_command_=0;
+    persistent_lab::MoldFeed feed_;persistent_lab::MoldSocket feed_socket_;std::vector<V> feed_packets_;U feed_command_=0;persistent_lab::OuchOutput output_;
 #endif
 #ifdef APEX_REPLICA
     enum class Role {Primary,Standby,Promoted};
@@ -146,6 +147,17 @@ class Server {
     bool soup_login(Client& c,const V& b){
         namespace soup=persistent_lab::soup;
         c.soup=true;char reason='A';auto login=soup::parse_login(b,reason);if(!login)return soup_reject(c,reason);
+        if(login->mode){
+            if(login->owner&&sessions_[login->owner-1].fd!=-1)return soup_reject(c,'A');
+            const auto& stream=output_.stream(login->owner);U next=login->next?login->next:stream.next;
+            if(next<stream.first()||next>stream.next)return soup_reject(c,'S');
+            std::size_t bytes=33;for(U i=next;i<stream.next;++i)bytes+=stream.at(i).size()+3;
+            if(bytes>max_out)return soup_reject(c,'S');
+            c.output_mode=login->mode;c.owner=login->owner;if(c.owner)sessions_[c.owner-1].fd=c.fd;
+            if(!enqueue(c,frame(soup::accepted(next,c.owner?soup::ouch_session:soup::drop_session))))return false;
+            for(U i=next;i<stream.next;++i)if(!enqueue(c,frame(soup::raw_data(stream.at(i)))))return false;
+            return true;
+        }
         auto& s=sessions_[login->owner-1];if(s.fd!=-1)return soup_reject(c,'A');
         U next=login->next?login->next:(s.next>1?s.next-1:1);
         U first=s.next-s.history.size();if(next<first||next>s.next)return soup_reject(c,'S');
@@ -166,9 +178,10 @@ class Server {
         if(c.closing)return true;
         if(!c.owner&&b[0]=='L'&&b.size()==47&&!c.soup)return soup_login(c,b);
         if(c.soup){
-            if(!c.owner)return false;
+            if(!c.owner&&c.output_mode!=2)return false;
             if(b[0]=='O'&&b.size()==1){c.closing=true;return true;}
             if(b[0]=='R'&&b.size()==1)return true;
+            if(c.output_mode==2)return false;
             if(b[0]!='U'||b.size()<2||b.size()>48)return false;
             auto& s=sessions_[c.owner-1];if(s.next==std::numeric_limits<U>::max())return false;
             // Soup U is unsequenced. Assign the next internal command sequence exactly once on receipt.
@@ -215,12 +228,19 @@ class Server {
 #endif
 #ifdef APEX_SOUP
         if(feed_socket_.enabled())feed_socket_.publish(feed_packets_);
+        // Never publish on standby apply/recovery; only the committed active path reaches here.
+        for(const auto& report:output_.batch())for(auto& target:clients_){
+            if(target.closing||!target.output_mode||(target.output_mode==1&&target.owner!=report.owner))continue;
+            V bytes;if(target.output_mode==2)put(bytes,report.owner,4);bytes.insert(bytes.end(),report.bytes.begin(),report.bytes.end());
+            if(!enqueue(target,frame(persistent_lab::soup::raw_data(bytes))))target.closing=true;
+        }
 #endif
         if(crash_at_&&journal_.count()==crash_at_)::kill(::getpid(),SIGKILL);
 #ifdef APEX_SNAPSHOT
         if(snapshot_every_&&journal_.count()%snapshot_every_==0)checkpoint();
 #endif
 #ifdef APEX_SOUP
+        if(c.output_mode==1)return !c.closing;
         if(c.soup)return enqueue(c,frame(persistent_lab::soup::data(reply)));
 #endif
         return enqueue(c,reply);
@@ -228,11 +248,14 @@ class Server {
     V apply(N owner,const V& b){
         auto& s=sessions_.at(owner-1);
 #ifdef APEX_SOUP
-        std::vector<Order> before;if(feed_socket_.enabled())before=book_.snapshot();
+        std::vector<Order> before;std::optional<bool> replace_buy;
+        if(feed_socket_.enabled()||(b.size()>10&&b[10]=='U'))before=book_.snapshot();
+        if(b.size()>=15&&b[10]=='U'){const U old=(U{owner}<<32)|be(b,11,4);for(const auto& order:before)if(order.id==old){replace_buy=order.side==Side::Buy;break;}}
 #endif
         s.last_reply=persistent_lab::business_reply(gateway_,owner,b,s.next);
 #ifdef APEX_SOUP
         if(feed_socket_.enabled())feed_packets_=feed_.build(++feed_command_,before,book_.snapshot(),gateway_.trades());
+        output_.build(owner,b,s.last_reply,replace_buy,gateway_.trades());
 #endif
         s.last_request=b;++s.next;
 #ifdef APEX_SOUP
@@ -306,7 +329,7 @@ public:
             for(std::size_t i=clients_.size();i>0;--i){auto ev=fds[i].revents;auto& c=clients_[i-1];if((ev&(POLLERR|POLLNVAL))||((ev&(POLLIN|POLLHUP))&&!readable(c))||((ev&POLLOUT)&&!writable(c))){close_client(i-1);continue;}
 #ifdef APEX_SOUP
                 if(c.soup){auto now=std::chrono::steady_clock::now();if((c.closing&&c.out.empty())||now-c.last_rx>std::chrono::seconds(15)){close_client(i-1);continue;}
-                    if(c.owner&&!c.closing&&c.out.empty()&&now-c.last_tx>=std::chrono::seconds(1)&&!enqueue(c,frame(V{'H'}))){close_client(i-1);continue;}}
+                    if((c.owner||c.output_mode==2)&&!c.closing&&c.out.empty()&&now-c.last_tx>=std::chrono::seconds(1)&&!enqueue(c,frame(V{'H'}))){close_client(i-1);continue;}}
 #endif
             }
             if(fds[0].revents&POLLIN){for(unsigned j=0;j<max_clients;++j){int fd=::accept4(listener_,nullptr,nullptr,SOCK_NONBLOCK|SOCK_CLOEXEC);if(fd<0){if(errno==EINTR)continue;break;}if(clients_.size()==max_clients)::close(fd);else {int one=1;::setsockopt(fd,IPPROTO_TCP,TCP_NODELAY,&one,sizeof one);clients_.emplace_back(fd);}}}

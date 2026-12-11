@@ -25,6 +25,7 @@ for mode in release sanitized; do
   ASAN_OPTIONS=halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 timeout 300 python3 apps/persistent_session_lab/test_events.py "$BUILD/$mode/apex_replicated_session" "$BUILD/$mode/apex_export_committed" --rounds "$tcp" --output "$OUT/$mode-events.txt" 2>&1 | tee "$OUT/$mode-events.log"
   ASAN_OPTIONS=halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 timeout 300 python3 apps/persistent_session_lab/test_soup.py "$BUILD/$mode/apex_fenced_session" --replica "$BUILD/$mode/apex_replicated_session" --rounds "$replica" 2>&1 | tee "$OUT/$mode-soup.log"
   ASAN_OPTIONS=halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 timeout 300 python3 apps/persistent_session_lab/test_mold.py "$BUILD/$mode/apex_fenced_session" "$BUILD/$mode/apex_export_committed" --replica "$BUILD/$mode/apex_replicated_session" --rounds "$tcp" --output "$OUT/$mode-mold.bin" 2>&1 | tee "$OUT/$mode-mold.log"
+  ASAN_OPTIONS=halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 timeout 300 python3 apps/persistent_session_lab/test_ouch_output.py "$BUILD/$mode/apex_fenced_session" --replica "$BUILD/$mode/apex_replicated_session" --rounds "$replica" --output "$OUT/$mode-ouch-output.bin" 2>&1 | tee "$OUT/$mode-ouch-output.log"
 done
 (cd "$OUT" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
 echo "Evidence: $OUT"
