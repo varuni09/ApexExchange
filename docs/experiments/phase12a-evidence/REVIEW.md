@@ -1,0 +1,5 @@
+# Phase 12A evidence review
+
+Archive from commit 82b7f99fd5aa980860ae85667bd8baa1e7f035e5. All six original SHA-256 entries verified; 216 unique measured runs, 54 matched four-way aggregate comparisons, 18 per-command verification runs against both experimental backends (1.8 million operations per backend). Original evidence files are unchanged; the original manifest intentionally does not include this review.
+
+On the virtualized AMD EPYC 9V45 runner, bitmap throughput exceeds the optimized free-list backend in all six pattern/width groups. At 65,536 ticks: narrow +16.1%, wide +31.2%, deep +5.2%. The bitmap is not uniformly better in the tail; wide P99.9 is 300 ns versus 221 ns. Wide peak process RSS is 18,448 KiB versus 11,452 KiB. The bitmap is a candidate, not a replacement for the default engine. These synthetic measurements include timing instrumentation, do not cover network or journal latency, and are not independent bare-metal benchmarks. See the original SUMMARY.md and runs.csv for complete data.

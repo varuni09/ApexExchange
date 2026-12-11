@@ -1,0 +1,19 @@
+directed tests passed
+narrow width=4096 seed=42: verified 100000 commands for both dense backends
+narrow width=4096 seed=123: verified 100000 commands for both dense backends
+narrow width=4096 seed=2027: verified 100000 commands for both dense backends
+narrow width=65536 seed=42: verified 100000 commands for both dense backends
+narrow width=65536 seed=123: verified 100000 commands for both dense backends
+narrow width=65536 seed=2027: verified 100000 commands for both dense backends
+wide width=4096 seed=42: verified 100000 commands for both dense backends
+wide width=4096 seed=123: verified 100000 commands for both dense backends
+wide width=4096 seed=2027: verified 100000 commands for both dense backends
+wide width=65536 seed=42: verified 100000 commands for both dense backends
+wide width=65536 seed=123: verified 100000 commands for both dense backends
+wide width=65536 seed=2027: verified 100000 commands for both dense backends
+deep width=4096 seed=42: verified 100000 commands for both dense backends
+deep width=4096 seed=123: verified 100000 commands for both dense backends
+deep width=4096 seed=2027: verified 100000 commands for both dense backends
+deep width=65536 seed=42: verified 100000 commands for both dense backends
+deep width=65536 seed=123: verified 100000 commands for both dense backends
+deep width=65536 seed=2027: verified 100000 commands for both dense backends
