@@ -1,0 +1,25 @@
+name: Sharded matching evidence
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'apps/sharded_book_lab/**'
+      - 'scripts/run_sharded_book.sh'
+      - 'scripts/summarize_sharded_book.py'
+      - '.github/workflows/sharded-book.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build, verify and benchmark
+        run: bash scripts/run_sharded_book.sh "$RUNNER_TEMP/apex-sharded"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apex-sharded-evidence-${{ github.sha }}
+          path: ${{ runner.temp }}/apex-sharded
+          if-no-files-found: warn
