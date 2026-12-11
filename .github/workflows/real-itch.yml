@@ -1,0 +1,24 @@
+name: Real ITCH benchmark smoke evidence
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'apps/real_itch_bench/**'
+      - 'apps/ouch_gateway_lab/flat_book.hpp'
+      - 'apps/cache_book_bench/dense_book.hpp'
+      - 'scripts/run_real_itch.sh'
+      - '.github/workflows/real-itch.yml'
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Native and sanitizer fixture verification
+        run: REPS=2 bash scripts/run_real_itch.sh --fixture APEX "$RUNNER_TEMP/apex-real-itch-smoke"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apex-real-itch-smoke-${{ github.sha }}
+          path: ${{ runner.temp }}/apex-real-itch-smoke/apex-real-itch-evidence.zip
+          if-no-files-found: error
