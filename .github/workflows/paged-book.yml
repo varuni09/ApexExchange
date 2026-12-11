@@ -1,0 +1,29 @@
+name: Sparse paged order book evidence
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare paged and dense books
+        run: bash scripts/run_paged_book.sh "$RUNNER_TEMP/apex-paged-evidence"
+      - name: Sanitized directed tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S apps/paged_book_bench -B "$RUNNER_TEMP/paged-sanitized" -DCMAKE_BUILD_TYPE=Debug -DAPEX_PAGED_SANITIZE=ON
+          cmake --build "$RUNNER_TEMP/paged-sanitized" -j2
+          "$RUNNER_TEMP/paged-sanitized/apex_paged_book" selftest | tee "$RUNNER_TEMP/paged-sanitized.log"
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: apex-paged-evidence-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/apex-paged-evidence
+            ${{ runner.temp }}/paged-sanitized.log
+          if-no-files-found: error

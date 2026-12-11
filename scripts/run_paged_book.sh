@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export LC_ALL=C
+cd "$(dirname "$0")/.."
+OUT=${1:-$(mktemp -d /tmp/apex-paged.XXXXXX)}
+mkdir -p "$OUT"; OUT=$(realpath "$OUT")
+[[ -z $(ls -A "$OUT") ]] || { echo 'Output directory must be empty' >&2; exit 2; }
+BUILD=$(mktemp -d); trap 'rm -rf "$BUILD"' EXIT
+OPS=${OPS:-100000}; REPS=${REPS:-3}; SEEDS=${SEEDS:-42 123 2027}; WIDTHS=${WIDTHS:-65536 1048576}; PATTERNS=${PATTERNS:-sparse uniform}
+CPU=${CPU:-$(python3 -c 'import os; print(min(os.sched_getaffinity(0)))')}
+{ date -u; git rev-parse HEAD; git status --short; uname -a; lscpu; c++ --version; echo "cpu=$CPU ops=$OPS reps=$REPS seeds=$SEEDS widths=$WIDTHS patterns=$PATTERNS"; } > "$OUT/environment.txt"
+cmake -S apps/paged_book_bench -B "$BUILD" -DCMAKE_BUILD_TYPE=Release > "$OUT/configure.log" 2>&1 || { cat "$OUT/configure.log"; exit 1; }
+cmake --build "$BUILD" -j2 > "$OUT/build.log" 2>&1 || { cat "$OUT/build.log"; exit 1; }
+run=(taskset -c "$CPU" "$BUILD/apex_paged_book")
+"${run[@]}" selftest | tee "$OUT/verification.log"
+printf '%s\n' 'rep,mode,pattern,seed,width,pages_per_side,operations,elapsed_ns,completed_per_sec,estimated_book_bytes,peak_rss_kib,new_calls,delete_calls,trades,filled,accepted,cancels,resting,p50_ns,p99_ns,p999_ns,p9999_ns,max_ns' > "$OUT/runs.csv"
+for pattern in $PATTERNS; do
+ for width in $WIDTHS; do
+  for seed in $SEEDS; do
+   printf '%s width=%s seed=%s: ' "$pattern" "$width" "$seed" | tee -a "$OUT/verification.log"
+   "${run[@]}" verify "$OPS" "$seed" "$pattern" "$width" | tee -a "$OUT/verification.log"
+   for ((rep=1;rep<=REPS;rep++)); do
+    modes=(bitmap paged); if ((rep%2==0)); then modes=(paged bitmap); fi
+    for mode in "${modes[@]}"; do
+     row=$("${run[@]}" "$mode" "$OPS" "$seed" "$pattern" "$width")
+     printf '%s,%s\n' "$rep" "$row" >> "$OUT/runs.csv"
+    done
+   done
+  done
+ done
+done
+python3 scripts/summarize_paged_book.py "$OUT"
+(cd "$OUT" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+echo "Evidence: $OUT"

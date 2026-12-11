@@ -1,0 +1,4 @@
+# Phase 12B evidence review
+
+Source commit: 7ef41f8010f522f1d7da73fcaacb8c676b622d10 (artifact name). All six original manifest entries verified; the separately uploaded sanitizer log is retained but was not included in that manifest.
+144 unique measured runs, 14.4M commands. Original map: 5,183,428 replacement C++ allocation calls and 4,709,446 deallocation calls. Free-list: 120 allocations, zero deallocations. Both dense variants: zero observed replacement C++ allocations and deallocations across 72 runs. Some dense runs registered one minor page fault; no major faults in any run. The directed logs report capacity, FIFO, bitmap boundary and 128k adversarial collision checks, including the sanitizer run. Runner was virtualized AMD EPYC 9V74. These observations are bounded by the measured workloads and allocation-probe scope. Phase 12C addresses memory cost, not a claim of production readiness.

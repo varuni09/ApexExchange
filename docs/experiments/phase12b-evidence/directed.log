@@ -1,0 +1,4 @@
+bitmap boundaries: nine widths through 1048576 ticks, both sides passed
+capacity: full-pool rejection, maximum sweep, FIFO and slot reuse passed
+collision churn: 128000 cancel/reinsert commands, zero observed C++ allocations
+directed allocation and capacity tests passed
