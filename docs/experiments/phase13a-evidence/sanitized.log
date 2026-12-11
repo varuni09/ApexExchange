@@ -1,0 +1,4 @@
+directed codec, FIFO, IOC, duplicate, risk, owner isolation, capacity and disable tests passed
+seed=42 commands=10000 accepted_or_cancelled=3516 other_outcomes=6484 trades=1398 replay=identical
+seed=123 commands=10000 accepted_or_cancelled=3505 other_outcomes=6495 trades=1403 replay=identical
+seed=2027 commands=10000 accepted_or_cancelled=3644 other_outcomes=6356 trades=1431 replay=identical

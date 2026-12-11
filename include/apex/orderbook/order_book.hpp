@@ -101,6 +101,16 @@ public:
 
     bool cancel(std::uint64_t order_id);
 
+    // Reduce resting quantity without losing FIFO position. Zero cancels the order.
+    // An absent ID or an attempted increase returns false without mutation.
+    bool reduce_quantity(std::uint64_t order_id, std::uint32_t remaining) {
+        auto it = index_.find(order_id);
+        if (it == index_.end() || remaining > it->second.position->quantity) return false;
+        if (remaining == 0) return cancel(order_id);
+        it->second.position->quantity = remaining;
+        return true;
+    }
+
     std::optional<std::int64_t> best_bid() const;
     std::optional<std::int64_t> best_ask() const;
     std::optional<std::int64_t> spread() const;

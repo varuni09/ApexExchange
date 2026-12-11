@@ -8,14 +8,15 @@ using V=std::vector<std::uint8_t>;
 void need(bool v,const char* msg){if(!v)throw std::runtime_error(msg);}
 void put(V& v,std::size_t off,U x,std::size_t len){for(std::size_t i=0;i<len;++i){v[off+len-1-i]=static_cast<std::uint8_t>(x&255);x>>=8;}}
 V enter(N ref,bool buy,N q,U px,bool ioc=false){V v(47,' ');v[0]='O';put(v,1,ref,4);v[5]=buy?'B':'S';put(v,6,q,4);v[10]='A';v[11]='P';v[12]='E';v[13]='X';put(v,18,px,8);v[26]=ioc?'3':'0';v[27]='Y';v[28]='P';v[29]='N';v[30]='N';put(v,45,0,2);return v;}
-V cancel(N ref){V v(11,0);v[0]='X';put(v,1,ref,4);return v;}
+V cancel(N ref,N intended=0){V v(11,0);v[0]='X';put(v,1,ref,4);put(v,5,intended,4);return v;}
+V replace(N old,N next,N total,U px,bool ioc=false){V v(40,' ');v[0]='U';put(v,1,old,4);put(v,5,next,4);put(v,9,total,4);put(v,13,px,8);v[21]=ioc?'3':'0';v[22]='Y';v[23]='N';put(v,38,0,2);return v;}
 void directed(){
     // Independent literal byte fixture: ref 1, buy 5, price 1000000 ticks, Day.
     const V golden={'O',0,0,0,1,'B',0,0,0,5,'A','P','E','X',' ',' ',' ',' ',0,0,0,0,0,15,66,64,'0','Y','P','N','N',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',0,0};
     Request r;need(golden==enter(1,true,5,1000000)&&decode(golden,r)&&r.ref==1&&r.qty==5&&r.px==1000000,"golden O");
     const V x={'X',0,0,0,1,0,0,0,0};need(decode(x,r)&&r.ref==1,"golden X");
     for(std::size_t n=0;n<golden.size();++n)need(!decode(Bytes(golden.data(),n),r),"truncated entry");
-    auto bad=golden;bad[45]=1;need(!decode(bad,r),"unsupported appendage");bad=golden;bad.push_back(0);need(!decode(bad,r),"trailing byte");bad=golden;bad[5]='T';need(!decode(bad,r),"unsupported side");bad=golden;put(bad,18,~U{0},8);need(!decode(bad,r),"price overflow");bad=x;bad[8]=1;need(!decode(bad,r),"partial cancel unsupported");
+    auto bad=golden;bad[45]=1;need(!decode(bad,r),"unsupported appendage");bad=golden;bad.push_back(0);need(!decode(bad,r),"trailing byte");bad=golden;bad[5]='T';need(!decode(bad,r),"unsupported side");bad=golden;put(bad,18,~U{0},8);need(!decode(bad,r),"price overflow");bad=x;bad[8]=1;need(decode(bad,r)&&r.qty==1,"partial cancel decode");
     OrderBook b(64);Limits l;l.max_qty=10;l.min_price=900;l.max_price_ticks=1100;l.max_order_notional=10000;l.max_open_notional=12000;l.max_open_orders=2;Gateway g(b,{l,l,l},64);
     auto h=[&](N a,const V& v){auto result=g.handle(a,v);need(g.check(),"ledger/book mismatch");return result;};
     need(h(0,golden).code==Code::UnknownAccount,"account");need(h(1,enter(1,false,5,1000)).resting==5,"maker");need(h(2,enter(1,false,5,1000)).resting==5,"second maker");
@@ -32,15 +33,47 @@ void directed(){
     OrderBook small(4);Gateway limited(small,{l,l},1);need(limited.handle(1,enter(1,true,1,1000)).code==Code::Accepted,"cap setup");need(limited.handle(2,enter(1,false,1,1000)).code==Code::Capacity&&limited.check(),"cap no mutate");
     std::cout<<"directed codec, FIFO, IOC, duplicate, risk, owner isolation, capacity and disable tests passed\n";
 }
+void replacements(){
+    Request req;const V golden={'U',0,0,0,1,0,0,0,2,0,0,0,8,0,0,0,0,0,0,3,232,'0','Y','N',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',0,0};
+    need(golden==replace(1,2,8,1000)&&decode(golden,req)&&req.ref==1&&req.replacement_ref==2&&req.qty==8&&req.px==1000,"golden U");
+    for(std::size_t n=0;n<golden.size();++n)need(!decode(Bytes(golden.data(),n),req),"truncated U");
+    auto bad=golden;bad[39]=1;need(!decode(bad,req),"U appendage");bad=golden;bad[22]='N';need(!decode(bad,req),"U display");
+    OrderBook b(32);Limits l;l.max_qty=20;l.max_open_orders=2;l.max_open_notional=30000;l.max_order_notional=20000;l.min_price=900;l.max_price_ticks=1100;
+    Gateway g(b,{l,l,l},3);auto h=[&](N a,const V& v){auto z=g.handle(a,v);need(g.check(),"replace ledger");return z;};
+    need(h(1,enter(1,false,10,1000)).resting==10,"first");need(h(2,enter(1,false,10,1000)).resting==10,"second");
+    need(h(3,enter(1,true,3,1000,true)).filled==3,"initial fill");
+    auto z=h(1,cancel(1,8));need(z.cancelled==2&&z.resting==5&&g.account(1).reserved==5000,"intended total less prior fills");
+    need(h(1,cancel(1,9)).code==Code::NoChange,"no quantity increase");
+    need(h(3,enter(2,true,1,1000,true)).filled==1&&g.trades()[0].sell_order_id==(U{1}<<32|1),"reduce preserves priority");
+    auto before=b.snapshot();need(h(1,replace(1,2,10,1200)).code==Code::Price&&b.snapshot()==before&&g.account(1).reserved==4000,"reject replace retains original");
+    need(h(1,replace(1,2,8,1000)).code==Code::Duplicate,"replace reject consumes ref");
+    z=h(1,replace(1,3,8,1000));need(z.resting==4&&z.id==(U{1}<<32|3)&&g.account(1).open==1,"replacement chain remaining");
+    need(h(1,cancel(1)).code==Code::UnknownOrder,"old ref gone");need(h(3,enter(3,true,1,1000,true)).filled==1&&g.trades()[0].sell_order_id==(U{2}<<32|1),"U loses priority");
+    z=h(1,cancel(3,6));need(z.resting==2&&z.cancelled==2,"chain fill preserved across replace");
+    z=h(1,replace(3,4,7,990));need(z.resting==3,"price change");
+    need(h(3,enter(4,true,2,990,true)).filled==2&&g.trades()[0].sell_order_id==(U{1}<<32|4),"price priority");
+    need(h(1,cancel(4,6)).resting==0&&g.account(1).reserved==0,"target at cumulative fills removes all");
+    need(h(1,enter(5,true,3,950)).resting==3,"crossing replace setup");
+    z=h(1,replace(5,6,5,1000,true));need(z.filled==5&&z.resting==0&&g.account(1).reserved==0,"marketable replace");
+    need(h(1,enter(7,true,2,950)).resting==2,"disabled setup");g.disable(1,true);before=b.snapshot();need(h(1,replace(7,8,2,960)).code==Code::Disabled&&b.snapshot()==before,"disabled replace");need(h(1,cancel(7,1)).cancelled==1,"disabled partial cancel");
+    OrderBook small(4);Limits tight=l;tight.max_open_orders=1;tight.max_open_notional=5000;Gateway cap(small,{tight},1);
+    need(cap.handle(1,enter(1,true,5,1000)).resting==5,"capacity setup");need(cap.handle(1,replace(1,2,5,1000)).resting==5&&cap.check(),"replace credits old slot and reservation");
+    auto snap=small.snapshot();need(cap.handle(1,replace(2,3,6,1000)).code==Code::Notional&&small.snapshot()==snap&&cap.check(),"notional rejection unchanged");
+    need(!small.reduce_quantity(U{1}<<32|2,6)&&small.snapshot()==snap,"native reduce cannot increase");
+    std::cout<<"directed U/X fixtures, cumulative fills, priority, reject atomicity and capacity credit passed\n";
+}
 void randomized(U seed,N n){
-    OrderBook a(4096),b(4096);Limits l;l.max_qty=20;l.min_price=900;l.max_price_ticks=1100;l.max_order_notional=20000;l.max_open_notional=100000;l.max_open_orders=32;
-    Gateway g(a,std::vector<Limits>(8,l),4096), replay(b,std::vector<Limits>(8,l),4096);std::mt19937_64 rng(seed);std::array<N,8> seq{};U accepted=0,rejected=0,trades=0;
+    OrderBook a(4096);FreeListTouchedOrderBook b(4096);Limits l;l.max_qty=20;l.min_price=900;l.max_price_ticks=1100;l.max_order_notional=20000;l.max_open_notional=100000;l.max_open_orders=32;
+    Gateway g(a,std::vector<Limits>(8,l),4096);Gateway replay(b,std::vector<Limits>(8,l),4096);std::mt19937_64 rng(seed);std::array<N,8> seq{};U accepted=0,rejected=0,trades=0,replace_count=0,partial_count=0;
     for(N i=0;i<n;++i){N owner=static_cast<N>(rng()%8)+1;auto& ref=seq[owner-1];auto kind=rng()%100;V v;
-        if(kind<20&&ref){N target=1+static_cast<N>(rng()%ref);std::vector<N> live;for(const auto& o:a.snapshot())if((o.id>>32)==owner)live.push_back(static_cast<N>(o.id));if(!live.empty()&&rng()%4!=0)target=live[rng()%live.size()];v=cancel(target);}else if(kind<30&&ref)v=enter(ref,true,1,1000);else{++ref;const bool buy=rng()%2;const N qty=1+static_cast<N>(rng()%30);const U px=850+rng()%301;const bool ioc=rng()%3==0;v=enter(ref,buy,qty,px,ioc);}
+        if(kind<40&&ref){N target=1+static_cast<N>(rng()%ref);std::vector<N> live;for(const auto& o:a.snapshot())if((o.id>>32)==owner)live.push_back(static_cast<N>(o.id));if(!live.empty()&&rng()%4!=0)target=live[rng()%live.size()];
+            if(kind<20){const N intended=kind<8?0:1+static_cast<N>(rng()%30);v=cancel(target,intended);if(intended)++partial_count;}
+            else{++ref;v=replace(target,ref,1+static_cast<N>(rng()%30),850+rng()%301,rng()%3==0);++replace_count;}
+        }else if(kind<50&&ref)v=enter(ref,true,1,1000);else{++ref;const bool buy=rng()%2;const N qty=1+static_cast<N>(rng()%30);const U px=850+rng()%301;const bool ioc=rng()%3==0;v=enter(ref,buy,qty,px,ioc);}
         if(kind>=95)v.resize(rng()%v.size());
         auto x=g.handle(owner,v),y=replay.handle(owner,v);need(x==y&&g.trades()==replay.trades(),"determinism");trades+=g.trades().size();if(x.code==Code::Accepted||x.code==Code::Cancelled)++accepted;else ++rejected;
         if(i%128==0||i+1==n){need(g.check()&&replay.check()&&a.snapshot()==b.snapshot(),"random ledger or replay");for(N j=1;j<=8;++j)need(g.account(j).high==replay.account(j).high&&g.account(j).reserved==replay.account(j).reserved&&g.account(j).open==replay.account(j).open,"account replay");}
     }
-    std::cout<<"seed="<<seed<<" commands="<<n<<" accepted_or_cancelled="<<accepted<<" other_outcomes="<<rejected<<" trades="<<trades<<" replay=identical\n";
+    std::cout<<"seed="<<seed<<" commands="<<n<<" accepted_or_cancelled="<<accepted<<" other_outcomes="<<rejected<<" trades="<<trades<<" replace_attempts="<<replace_count<<" partial_cancel_attempts="<<partial_count<<" replay=identical\n";
 }
-int main(int argc,char** argv){try{directed();N n=100000;if(argc==2)n=static_cast<N>(std::stoul(argv[1]));need(n>0&&n<=1000000,"operations range");for(U seed:{42ULL,123ULL,2027ULL})randomized(seed,n);return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}
+int main(int argc,char** argv){try{directed();replacements();N n=100000;if(argc==2)n=static_cast<N>(std::stoul(argv[1]));need(n>0&&n<=1000000,"operations range");for(U seed:{42ULL,123ULL,2027ULL})randomized(seed,n);return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}
