@@ -85,6 +85,7 @@ if(APEX_BUILD_TESTS)
         tests/unit/strategy_sim_test.cpp
         tests/fuzz/itch_random_bytes_test.cpp
         tests/recovery/journal_test.cpp
+        tests/recovery/journal_fuzz_test.cpp
         tests/recovery/replay_recovery_test.cpp
         tests/recovery/snapshot_recovery_test.cpp
         tests/integration/server_test.cpp
