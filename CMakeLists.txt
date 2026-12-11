@@ -89,6 +89,7 @@ if(APEX_BUILD_TESTS)
         tests/recovery/snapshot_recovery_test.cpp
         tests/integration/server_test.cpp
         tests/integration/server_pipeline_test.cpp
+        tests/integration/server_failure_test.cpp
         tests/integration/server_disconnect_test.cpp
         tests/integration/server_slow_consumer_test.cpp
     )
