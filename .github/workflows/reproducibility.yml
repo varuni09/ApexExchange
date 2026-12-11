@@ -1,0 +1,24 @@
+name: Reproducibility evidence
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reproduce:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      APEX_ENVIRONMENT: GitHub-hosted Ubuntu runner (virtualized/shared; not bare metal)
+      JOBS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build, test and collect evidence
+        run: bash scripts/reproduce_phase11.sh "$RUNNER_TEMP/apex-evidence"
+      - name: Upload raw evidence even if a check fails
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: apex-evidence-${{ github.sha }}
+          path: ${{ runner.temp }}/apex-evidence/
+          if-no-files-found: warn
+          retention-days: 30
