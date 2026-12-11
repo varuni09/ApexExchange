@@ -6,6 +6,7 @@
 #include "sequenced_journal.hpp"
 #endif
 #include <arpa/inet.h>
+#include <bit>
 #include <poll.h>
 #include <netinet/tcp.h>
 #include <sys/socket.h>
@@ -40,6 +41,31 @@ class Server {
 #endif
     U crash_at_;
     std::array<Session,accounts> sessions_{};std::vector<Client> clients_;int listener_=-1;
+#ifdef APEX_SNAPSHOT
+    U snapshot_every_=0;
+    // Version 1 state schema. Fixed-width network-order integers, no raw struct bytes.
+    static V limits_bytes(const Limits& l){V b;for(U v:std::array<U,11>{l.max_qty,l.min_price,l.max_price_ticks,l.max_order_notional,l.max_open_notional,l.max_open_orders,l.max_long_qty,l.max_short_qty,l.max_buy_open_notional,l.max_sell_open_notional,l.max_execution_notional})put(b,v,8);return b;}
+    V snapshot_state()const{
+        auto cp=gateway_.checkpoint();V b;put(b,1,4);put(b,accounts,4);put(b,256,4);
+        for(const auto& a:cp.accounts){auto l=limits_bytes(a.limits);b.insert(b.end(),l.begin(),l.end());for(U v:std::array<U,12>{a.high,a.open,a.reserved,a.disabled?U{1}:U{0},std::bit_cast<U>(a.position),a.buy_qty,a.sell_qty,a.buy_reserved,a.sell_reserved,a.turnover_reserved,a.bought_notional,a.sold_notional})put(b,v,8);}
+        put(b,cp.orders.size(),4);for(const auto& [id,o]:cp.orders){put(b,id,8);put(b,o.owner,4);put(b,o.px,8);put(b,o.qty,4);put(b,o.buy?1:0,1);put(b,o.chain_filled,4);}
+        for(const auto& sess:sessions_){put(b,sess.next,8);put(b,sess.last_request.size(),4);b.insert(b.end(),sess.last_request.begin(),sess.last_request.end());put(b,sess.last_reply.size(),4);b.insert(b.end(),sess.last_reply.begin(),sess.last_reply.end());}return b;
+    }
+    void restore_state(U committed,const V& b){
+        std::size_t pos=0;auto get=[&](unsigned n){if(n>b.size()-pos)throw std::runtime_error("snapshot state truncated");auto v=be(b,pos,n);pos+=n;return v;};
+        auto blob=[&](std::size_t n){if(n>b.size()-pos)throw std::runtime_error("snapshot blob truncated");V v(b.begin()+static_cast<std::ptrdiff_t>(pos),b.begin()+static_cast<std::ptrdiff_t>(pos+n));pos+=n;return v;};
+        auto narrow=[&](){auto v=get(8);if(v>std::numeric_limits<N>::max())throw std::runtime_error("snapshot integer overflow");return static_cast<N>(v);};
+        if(get(4)!=1||get(4)!=accounts||get(4)!=256)throw std::runtime_error("snapshot state schema/configuration");
+        Gateway<>::Checkpoint cp;
+        for(N i=1;i<=accounts;++i){Account a{};a.limits=gateway_.account(i).limits;auto l=limits_bytes(a.limits);if(blob(l.size())!=l)throw std::runtime_error("snapshot risk configuration mismatch");a.high=narrow();a.open=narrow();a.reserved=get(8);auto disabled=get(8);if(disabled>1)throw std::runtime_error("snapshot disable flag");a.disabled=disabled!=0;a.position=std::bit_cast<std::int64_t>(get(8));a.buy_qty=get(8);a.sell_qty=get(8);a.buy_reserved=get(8);a.sell_reserved=get(8);a.turnover_reserved=get(8);a.bought_notional=get(8);a.sold_notional=get(8);cp.accounts.push_back(a);}
+        auto size=get(4);if(size>256)throw std::runtime_error("snapshot order capacity");for(U i=0;i<size;++i){U id=get(8);Resting o{};o.owner=static_cast<N>(get(4));o.px=get(8);o.qty=static_cast<N>(get(4));auto buy=get(1);if(buy>1)throw std::runtime_error("snapshot side");o.buy=buy!=0;o.chain_filled=static_cast<N>(get(4));cp.orders.emplace_back(id,o);}
+        U session_total=0;
+        for(auto& sess:sessions_){sess.next=get(8);auto n=get(4);if(n>57)throw std::runtime_error("snapshot request size");sess.last_request=blob(static_cast<std::size_t>(n));n=get(4);if(n>max_frame+2)throw std::runtime_error("snapshot reply size");sess.last_reply=blob(static_cast<std::size_t>(n));if(!sess.next||sess.next-1>committed-session_total)throw std::runtime_error("snapshot session sequence mismatch");session_total+=sess.next-1;if(sess.next==1){if(!sess.last_request.empty()||!sess.last_reply.empty())throw std::runtime_error("snapshot initial session cache");}else{const auto& r=sess.last_reply;const auto& q=sess.last_request;if(q.size()<11||q[0]!='C'||be(q,1,8)!=sess.next-1||r.size()<35||be(r,0,2)!=r.size()-2||r[2]!='R'||be(r,3,8)!=sess.next-1)throw std::runtime_error("snapshot session cache mismatch");}}
+        if(pos!=b.size()||session_total!=committed)throw std::runtime_error("snapshot state length/sequence mismatch");
+        gateway_.restore_checkpoint(cp);
+    }
+    void checkpoint(){journal_.save_snapshot(snapshot_state());}
+#endif
     bool enqueue(Client& c,const V& v){if(c.out.size()-c.sent+v.size()>max_out)return false;if(c.sent){c.out.erase(c.out.begin(),c.out.begin()+static_cast<std::ptrdiff_t>(c.sent));c.sent=0;}c.out.insert(c.out.end(),v.begin(),v.end());return true;}
     bool error(Client& c,unsigned code,U expected=0){V b{'E',static_cast<std::uint8_t>(code)};put(b,expected,8);return enqueue(c,frame(b));}
     bool handle(Client& c,const V& b){
@@ -67,6 +93,9 @@ class Server {
         journal_.append(c.owner,b,reply);
 #endif
         if(crash_at_&&journal_.count()==crash_at_)::kill(::getpid(),SIGKILL);
+#ifdef APEX_SNAPSHOT
+        if(snapshot_every_&&journal_.count()%snapshot_every_==0)checkpoint();
+#endif
         return enqueue(c,reply);
     }
     V apply(N owner,const V& b){
@@ -91,6 +120,10 @@ public:
         #if defined(APEX_SEQUENCED) || defined(APEX_COMMITTED)
         if(const char* value=std::getenv("APEX_TEST_CRASH_AFTER_INPUT"))crash_input_at_=std::stoull(value);
 #endif
+#ifdef APEX_SNAPSHOT
+        if(const char* value=std::getenv("APEX_SNAPSHOT_EVERY"))snapshot_every_=std::stoull(value);
+        if(!std::getenv("APEX_FULL_REPLAY")){auto n=journal_.restore_snapshot([this](U seq,const V& b){restore_state(seq,b);});std::cerr<<"SNAPSHOT restored="<<n<<'\n';}
+#endif
         journal_.recover([this](N owner,const V& b){return apply(owner,b);});
         if(!gateway_.check())throw std::runtime_error("recovered invariants failed");
         std::cout<<"RECOVERED "<<journal_.count()<<std::endl;
@@ -100,7 +133,11 @@ public:
         while(!stop){std::vector<pollfd> fds{{listener_,POLLIN,0}};for(auto& c:clients_)fds.push_back({c.fd,static_cast<short>(POLLIN|(c.sent<c.out.size()?POLLOUT:0)),0});const int n=::poll(fds.data(),fds.size(),100);if(n<0){if(errno==EINTR)continue;throw std::runtime_error("poll");}
             for(std::size_t i=clients_.size();i>0;--i){auto ev=fds[i].revents;auto& c=clients_[i-1];if((ev&(POLLERR|POLLNVAL))||((ev&(POLLIN|POLLHUP))&&!readable(c))||((ev&POLLOUT)&&!writable(c)))close_client(i-1);}
             if(fds[0].revents&POLLIN){for(unsigned j=0;j<max_clients;++j){int fd=::accept4(listener_,nullptr,nullptr,SOCK_NONBLOCK|SOCK_CLOEXEC);if(fd<0){if(errno==EINTR)continue;break;}if(clients_.size()==max_clients)::close(fd);else {int one=1;::setsockopt(fd,IPPROTO_TCP,TCP_NODELAY,&one,sizeof one);clients_.emplace_back(fd);}}}
-        }if(!gateway_.check())throw std::logic_error("final invariants");std::cout<<"FINAL invariants=ok\n";
+        }if(!gateway_.check())throw std::logic_error("final invariants");
+#ifdef APEX_SNAPSHOT
+        checkpoint();
+#endif
+        std::cout<<"FINAL invariants=ok\n";
     }
 };
 }

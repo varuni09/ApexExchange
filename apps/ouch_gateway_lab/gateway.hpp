@@ -42,6 +42,7 @@ struct Result {Code code;U id{};N filled{},resting{},cancelled{};bool operator==
 struct Limits {N max_qty=100;U min_price=1,max_price_ticks=max_price,max_order_notional=10000000,max_open_notional=20000000;N max_open_orders=32;
     U max_long_qty=1000000000000ULL,max_short_qty=1000000000000ULL;
     U max_buy_open_notional=std::numeric_limits<U>::max(),max_sell_open_notional=std::numeric_limits<U>::max();
+    bool operator==(const Limits&)const=default;
     U max_execution_notional=std::numeric_limits<U>::max(); // lifetime gross turnover, including worst-case open commitments
 };
 struct Account {Limits limits{};N high{},open{};U reserved{};bool disabled{};
@@ -169,6 +170,28 @@ public:
             if(!book_.cancel(id))throw std::logic_error("kill switch cancel mismatch");
             release(id,o.qty);++removed;
         }}catch(...){poisoned_=true;throw;}return removed;
+    }
+    // Logical checkpoint: priority-ordered live orders and complete participant ledgers.
+    struct Checkpoint {std::vector<Account> accounts;std::vector<std::pair<U,Resting>> orders;};
+    Checkpoint checkpoint()const{
+        if(!check())throw std::logic_error("checkpoint invariants");
+        Checkpoint c{accounts_,{}};for(const auto& o:book_.snapshot())c.orders.emplace_back(o.id,active_.at(o.id));return c;
+    }
+    void restore_checkpoint(const Checkpoint& c){
+        if(poisoned_||!active_.empty()||!book_.snapshot().empty()||c.accounts.size()!=accounts_.size()||c.orders.size()>cap_)throw std::logic_error("checkpoint state/capacity");
+        try{
+            for(std::size_t i=0;i<c.accounts.size();++i){const auto& a=c.accounts[i];const auto& l=accounts_[i].limits;
+                if(!(a.limits==l)||a.position < -static_cast<std::int64_t>(l.max_short_qty)||a.position>static_cast<std::int64_t>(l.max_long_qty)||a.buy_qty>U{l.max_open_orders}*l.max_qty||a.sell_qty>U{l.max_open_orders}*l.max_qty)throw std::logic_error("checkpoint account configuration/state");}
+            accounts_=c.accounts;
+            for(const auto& [id,o]:c.orders){
+                if(!o.owner||o.owner>accounts_.size()||(id>>32)!=o.owner||!static_cast<N>(id)||static_cast<N>(id)>accounts_[o.owner-1].high||!o.qty||o.qty>accounts_[o.owner-1].limits.max_qty||!o.px||o.px>max_price||U{o.chain_filled}+o.qty>=1000000||!active_.emplace(id,o).second)throw std::logic_error("checkpoint order invalid");
+                trades_.clear();const auto r=book_.submit(Order{id,o.buy?Side::Buy:Side::Sell,OrderType::Limit,static_cast<std::int64_t>(o.px),o.qty},trades_);
+                if(r.status!=SubmitStatus::Accepted||r.resting!=o.qty||r.filled||r.cancelled||!trades_.empty())throw std::logic_error("checkpoint crossed book");
+            }
+            auto orders=book_.snapshot();if(orders.size()!=c.orders.size())throw std::logic_error("checkpoint book size");
+            for(std::size_t i=0;i<orders.size();++i)if(orders[i].id!=c.orders[i].first)throw std::logic_error("checkpoint priority mismatch");
+            if(!check())throw std::logic_error("checkpoint ledger mismatch");
+        }catch(...){poisoned_=true;throw;}
     }
     const Account& account(N owner)const{if(!owner)throw std::out_of_range("account");return accounts_.at(owner-1);}
     const std::vector<Trade>& trades()const{return trades_;}

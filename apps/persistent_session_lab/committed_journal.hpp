@@ -48,6 +48,12 @@ class CommittedJournal {
     }
     off_t position(){auto p=::lseek(fd_,0,SEEK_CUR);require(p>=0,"sequencer seek failed");return p;}
 
+    // Hash the raw prefix without changing the append cursor. Non-cryptographic binding.
+    std::uint64_t prefix_hash(off_t end){
+        std::array<std::uint8_t,65536> b{};std::uint64_t hash=14695981039346656037ULL;
+        for(off_t pos=0;pos<end;){const auto len=static_cast<std::size_t>(std::min<off_t>(end-pos,static_cast<off_t>(b.size())));auto n=::pread(fd_,b.data(),len,pos);if(n<0&&errno==EINTR)continue;require(n>0,"snapshot prefix read failed");for(ssize_t i=0;i<n;++i){hash^=b[static_cast<std::size_t>(i)];hash*=1099511628211ULL;}pos+=n;}return hash;
+    }
+    std::filesystem::path snapshot_path()const{return marker_.string()+".snapshot";}
     static constexpr std::uint32_t magic_=0x41505833u;
     static constexpr std::size_t header_=17, max_payload_=8194;
     struct Record { std::uint8_t kind=0; std::uint64_t seq=0; Bytes payload; };
@@ -93,6 +99,25 @@ public:
     CommittedJournal(const CommittedJournal&)=delete;CommittedJournal& operator=(const CommittedJournal&)=delete;
     ~CommittedJournal(){if(fd_>=0)::close(fd_);}
     std::uint64_t count()const{return count_;}
+    // Snapshot format is distinct from APX3 journal records; no log deletion.
+    template<class Restore>std::uint64_t restore_snapshot(Restore restore){
+        auto path=snapshot_path();int f=::open(path.c_str(),O_RDONLY|O_CLOEXEC|O_NOFOLLOW|O_NONBLOCK);
+        if(f<0&&errno==ENOENT)return 0;
+        require(f>=0,"snapshot open failed");Bytes b;
+        try{struct stat st{};require(::fstat(f,&st)==0&&S_ISREG(st.st_mode)&&st.st_size>=32&&st.st_size<=131072,"snapshot size/type");b.resize(static_cast<std::size_t>(st.st_size));std::size_t n=0;while(n<b.size()){auto r=::read(f,b.data()+n,b.size()-n);if(r<0&&errno==EINTR)continue;require(r>0,"snapshot read failed");n+=static_cast<std::size_t>(r);}}catch(...){::close(f);throw;}::close(f);
+        require(load(b.data(),4)==0x41505331u&&load(b.data()+b.size()-4,4)==crc(b.data(),b.size()-4),"snapshot format/CRC");
+        auto seq=load(b.data()+4,8),offset=load(b.data()+12,8);require(seq>0&&seq<=committed_&&offset>0&&offset<=static_cast<std::uint64_t>(committed_end_),"snapshot ahead of commit");
+        auto end=static_cast<off_t>(offset);require((seq==committed_)==(end==committed_end_),"snapshot boundary mismatch");
+        require(prefix_hash(end)==load(b.data()+20,8),"snapshot journal prefix mismatch");
+        restore(seq,Bytes(b.begin()+28,b.end()-4));require(::lseek(fd_,end,SEEK_SET)==end,"snapshot seek failed");count_=seq;return seq;
+    }
+    void save_snapshot(const Bytes& payload){
+        if(!count_)return;
+        require(count_==committed_&&position()==committed_end_&&payload.size()<=131040,"snapshot not at committed boundary/too large");
+        Bytes b(28);store(b.data(),0x41505331u,4);store(b.data()+4,count_,8);store(b.data()+12,static_cast<std::uint64_t>(committed_end_),8);store(b.data()+20,prefix_hash(committed_end_),8);b.insert(b.end(),payload.begin(),payload.end());auto checksum=crc(b.data(),b.size());auto n=b.size();b.resize(n+4);store(b.data()+n,checksum,4);
+        auto path=snapshot_path();std::string tmp=path.string()+".tmp.XXXXXX";int f=::mkstemp(tmp.data());require(f>=0,"snapshot temporary open failed");
+        try{std::size_t pos=0;while(pos<b.size()){auto w=::write(f,b.data()+pos,b.size()-pos);if(w<0&&errno==EINTR)continue;require(w>0,"snapshot write failed");pos+=static_cast<std::size_t>(w);}sync_file(f);int rc=::close(f);f=-1;require(rc==0,"snapshot close failed");crash_point("APEX_TEST_CRASH_BEFORE_SNAPSHOT_RENAME",count_);require(::rename(tmp.c_str(),path.c_str())==0,"snapshot rename failed");crash_point("APEX_TEST_CRASH_AFTER_SNAPSHOT_RENAME",count_);sync_dir();}catch(...){if(f>=0)::close(f);::unlink(tmp.c_str());throw;}
+    }
     template<class Apply>void recover(Apply apply){
         Record input,output;
         const auto required_count=committed_;const auto required_end=committed_end_;
