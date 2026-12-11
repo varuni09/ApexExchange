@@ -98,14 +98,22 @@ template<class Book=apex::OrderBook> class Gateway {
     Code preflight(N owner,bool buy,N qty,U px,Policy policy) const {
         if(policy.mode==ExecutionMode::Normal&&!policy.prevent_self_trade)return Code::Accepted;
         N remaining=qty;
-        for(const auto& o:book_.snapshot()){
-            if((o.side==Side::Buy)==buy)continue;
-            if(buy?static_cast<U>(o.price)>px:static_cast<U>(o.price)<px)break;
-            if(policy.mode==ExecutionMode::PostOnly)return Code::WouldCross;
-            if(policy.prevent_self_trade&&(o.id>>32)==owner)return Code::SelfTrade;
-            remaining-=std::min(remaining,o.quantity);
-            if(!remaining)break;
+        Code result=Code::Accepted;
+        auto visit=[&](const Order& o){
+            if(policy.mode==ExecutionMode::PostOnly){result=Code::WouldCross;return false;}
+            if(policy.prevent_self_trade&&(o.id>>32)==owner){result=Code::SelfTrade;return false;}
+            remaining-=std::min(remaining,o.quantity);return remaining!=0;
+        };
+        if constexpr(requires{book_.visit_crossing(Side::Buy,std::int64_t{},visit);}){
+            book_.visit_crossing(buy?Side::Buy:Side::Sell,static_cast<std::int64_t>(px),visit);
+        }else{
+            for(const auto& o:book_.snapshot()){
+                if((o.side==Side::Buy)==buy)continue;
+                if(buy?static_cast<U>(o.price)>px:static_cast<U>(o.price)<px)break;
+                if(!visit(o))break;
+            }
         }
+        if(result!=Code::Accepted)return result;
         if(policy.mode==ExecutionMode::FillOrKill&&remaining)return Code::InsufficientLiquidity;
         return Code::Accepted;
     }

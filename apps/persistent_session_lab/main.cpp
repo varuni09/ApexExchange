@@ -1,3 +1,4 @@
+#include "../ouch_gateway_lab/flat_book.hpp"
 #include "../ouch_gateway_lab/gateway.hpp"
 #include "journal.hpp"
 #include "business_reply.hpp"
@@ -31,6 +32,11 @@
 using namespace apex;
 using namespace apex::ouch_lab;
 using V=std::vector<std::uint8_t>;
+#ifdef APEX_FLAT_BOOK
+using SessionBook=apex::ouch_lab::FlatBook;
+#else
+using SessionBook=apex::OrderBook;
+#endif
 namespace {
 volatile std::sig_atomic_t stop=0;
 void on_signal(int){stop=1;}
@@ -77,7 +83,7 @@ class Server {
 #ifdef APEX_FENCED
     ProcessFence fence_;
 #endif
-    OrderBook book_{256}; Gateway<> gateway_{book_,std::vector<Limits>(accounts),256};
+    SessionBook book_{256}; Gateway<SessionBook> gateway_{book_,std::vector<Limits>(accounts),256};
     #ifdef APEX_COMMITTED
     persistent_lab::CommittedJournal journal_;
     U crash_input_at_=0;
@@ -112,7 +118,7 @@ class Server {
         auto blob=[&](std::size_t n){if(n>b.size()-pos)throw std::runtime_error("snapshot blob truncated");V v(b.begin()+static_cast<std::ptrdiff_t>(pos),b.begin()+static_cast<std::ptrdiff_t>(pos+n));pos+=n;return v;};
         auto narrow=[&](){auto v=get(8);if(v>std::numeric_limits<N>::max())throw std::runtime_error("snapshot integer overflow");return static_cast<N>(v);};
         if(get(4)!=1||get(4)!=accounts||get(4)!=256)throw std::runtime_error("snapshot state schema/configuration");
-        Gateway<>::Checkpoint cp;
+        Gateway<SessionBook>::Checkpoint cp;
         for(N i=1;i<=accounts;++i){Account a{};a.limits=gateway_.account(i).limits;auto l=limits_bytes(a.limits);if(blob(l.size())!=l)throw std::runtime_error("snapshot risk configuration mismatch");a.high=narrow();a.open=narrow();a.reserved=get(8);auto disabled=get(8);if(disabled>1)throw std::runtime_error("snapshot disable flag");a.disabled=disabled!=0;a.position=std::bit_cast<std::int64_t>(get(8));a.buy_qty=get(8);a.sell_qty=get(8);a.buy_reserved=get(8);a.sell_reserved=get(8);a.turnover_reserved=get(8);a.bought_notional=get(8);a.sold_notional=get(8);cp.accounts.push_back(a);}
         auto size=get(4);if(size>256)throw std::runtime_error("snapshot order capacity");for(U i=0;i<size;++i){U id=get(8);Resting o{};o.owner=static_cast<N>(get(4));o.px=get(8);o.qty=static_cast<N>(get(4));auto buy=get(1);if(buy>1)throw std::runtime_error("snapshot side");o.buy=buy!=0;o.chain_filled=static_cast<N>(get(4));cp.orders.emplace_back(id,o);}
         U session_total=0;

@@ -1,3 +1,4 @@
+#include "../ouch_gateway_lab/flat_book.hpp"
 #include "business_reply.hpp"
 #include "journal.hpp"
 #include "mold_feed.hpp"
@@ -8,6 +9,11 @@
 using namespace apex;
 using namespace apex::ouch_lab;
 using V=std::vector<std::uint8_t>;
+#ifdef APEX_FLAT_BOOK
+using SessionBook=apex::ouch_lab::FlatBook;
+#else
+using SessionBook=apex::OrderBook;
+#endif
 namespace {
 void require(bool ok,const char* msg){if(!ok)throw std::runtime_error(msg);}
 class ReadFile {
@@ -31,7 +37,7 @@ std::string order_fields(const Order& o){return std::to_string(o.id)+" "+side(o)
 U fingerprint(std::vector<Order> orders){std::stable_sort(orders.begin(),orders.end(),[](const Order& a,const Order& b){if(a.side!=b.side)return a.side==Side::Buy;return a.side==Side::Buy?a.price>b.price:a.price<b.price;});U h=14695981039346656037ULL;for(const auto& o:orders)for(unsigned char c:order_fields(o)+"\n"){h^=c;h*=1099511628211ULL;}return h;}
 void export_log(const std::string& path,bool mold){
     persistent_lab::MoldFeed feed;
-    Reader r(path);OrderBook book{256};Gateway<> gateway{book,std::vector<Limits>(8),256};std::array<U,8> next{};next.fill(1);
+    Reader r(path);SessionBook book{256};Gateway<SessionBook> gateway{book,std::vector<Limits>(8),256};std::array<U,8> next{};next.fill(1);
     if(!mold)std::cout<<"APEX-EVENTS 1\n";
     for(U seq=1;seq<=r.count;++seq){
         auto in=r.record(1,seq),out=r.record(2,seq);auto owner=be(in,0,4);require(owner>=1&&owner<=8,"owner");V request(in.begin()+4,in.end());auto before=book.snapshot();auto reply=persistent_lab::business_reply(gateway,static_cast<N>(owner),request,next[owner-1]++);require(reply==out,"exact reply mismatch");require(gateway.check(),"gateway invariants");auto after=book.snapshot();
