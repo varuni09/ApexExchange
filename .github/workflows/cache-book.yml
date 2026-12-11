@@ -1,0 +1,20 @@
+name: Cache-aware order book evidence
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build, verify and benchmark
+        run: bash scripts/run_cache_book.sh "$RUNNER_TEMP/apex-cache-evidence"
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: apex-cache-evidence-${{ github.sha }}
+          path: ${{ runner.temp }}/apex-cache-evidence
+          if-no-files-found: error
