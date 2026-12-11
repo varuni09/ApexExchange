@@ -1,0 +1,25 @@
+# Reproduction entry points; deliberately separate from any existing project Makefile.
+.DEFAULT_GOAL := evidence
+.PHONY: evidence smoke bench check
+ITCH_FILE ?= datasets/raw/12302019.NASDAQ_ITCH50.gz
+SYMBOL ?= AAPL
+REPS ?= 3
+COMMANDS ?= 20000
+RATES ?= 1000 4000
+BURST ?= 16
+
+evidence:
+	python3 scripts/release_evidence.py
+
+smoke:
+	REPS=2 bash scripts/run_real_itch.sh --fixture APEX "$$(mktemp -d /tmp/apex-release-smoke.XXXXXX)"
+
+bench:
+	@set -eu; root=$$(mktemp -d /tmp/apex-release-bench.XXXXXX); echo "Evidence root: $$root"; \
+	REPS=$(REPS) bash scripts/run_real_itch.sh "$(ITCH_FILE)" "$(SYMBOL)" "$$root/itch"; \
+	REPS=$(REPS) COMMANDS=$(COMMANDS) RATES="$(RATES)" BURST=$(BURST) bash scripts/run_hardware_profile.sh "$$root/itch" "$$root/hardware"; \
+	echo "Fresh benchmark evidence: $$root"
+
+check:
+	bash scripts/run_persistent_session.sh "$$(mktemp -d /tmp/apex-release-persistent.XXXXXX)"
+	bash scripts/run_adversarial.sh "$$(mktemp -d /tmp/apex-release-adversarial.XXXXXX)"
