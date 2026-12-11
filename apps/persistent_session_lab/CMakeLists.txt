@@ -52,3 +52,13 @@ if(APEX_OUCH_SANITIZE)
  target_compile_options(apex_replicated_session PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie)
  target_link_options(apex_replicated_session PRIVATE -fsanitize=address,undefined -no-pie)
 endif()
+
+# Single-host supervised process fencing.
+add_executable(apex_fenced_session main.cpp ${ROOT}/src/core/order.cpp ${ROOT}/src/orderbook/order_book.cpp)
+target_include_directories(apex_fenced_session PRIVATE ${ROOT}/include)
+target_compile_definitions(apex_fenced_session PRIVATE APEX_COMMITTED=1 APEX_REPLICA=1 APEX_FENCED=1)
+target_compile_options(apex_fenced_session PRIVATE -Wall -Wextra -Wpedantic -Werror)
+if(APEX_OUCH_SANITIZE)
+ target_compile_options(apex_fenced_session PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie)
+ target_link_options(apex_fenced_session PRIVATE -fsanitize=address,undefined -no-pie)
+endif()

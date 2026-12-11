@@ -5,6 +5,9 @@
 #elif defined(APEX_SEQUENCED)
 #include "sequenced_journal.hpp"
 #endif
+#ifdef APEX_FENCED
+#include "fencing.hpp"
+#endif
 #include <arpa/inet.h>
 #include <bit>
 #include <poll.h>
@@ -54,6 +57,9 @@ public:
 struct Session {U next=1;int fd=-1;V last_request,last_reply;};
 struct Client {int fd;N owner=0;V in,out;std::size_t sent=0;explicit Client(int f):fd(f){in.reserve(max_frame+2);}};
 class Server {
+#ifdef APEX_FENCED
+    ProcessFence fence_;
+#endif
     OrderBook book_{256}; Gateway<> gateway_{book_,std::vector<Limits>(accounts),256};
     #ifdef APEX_COMMITTED
     persistent_lab::CommittedJournal journal_;
@@ -100,6 +106,9 @@ class Server {
     bool error(Client& c,unsigned code,U expected=0){V b{'E',static_cast<std::uint8_t>(code)};put(b,expected,8);return enqueue(c,frame(b));}
 #ifdef APEX_REPLICA
     bool standby_handle(Client& c,const V& b){
+#ifdef APEX_FENCED
+        if(!fence_.replication_allowed())return false;
+#endif
         if(b[0]=='S'&&b.size()==17&&replica_client_==-1&&be(b,1,8)==journal_.count()&&be(b,9,8)==journal_.committed_fingerprint()){
             replica_client_=c.fd;return enqueue(c,frame(b));
         }
@@ -141,7 +150,15 @@ class Server {
         journal_.append(c.owner,b,reply);
 #endif
 #ifdef APEX_REPLICA
-        if(role_==Role::Primary){replica_crash("APEX_TEST_CRASH_BEFORE_REPLICA",journal_.count());replica_.replicate(journal_.count(),c.owner,b,reply);replica_crash("APEX_TEST_CRASH_AFTER_REPLICA",journal_.count());}
+        if(role_==Role::Primary){
+#ifdef APEX_FENCED
+            if(const char* v=std::getenv("APEX_TEST_STOP_BEFORE_REPLICA");v&&std::to_string(journal_.count())==v)::raise(SIGSTOP);
+#endif
+            replica_crash("APEX_TEST_CRASH_BEFORE_REPLICA",journal_.count());replica_.replicate(journal_.count(),c.owner,b,reply);replica_crash("APEX_TEST_CRASH_AFTER_REPLICA",journal_.count());
+#ifdef APEX_FENCED
+            if(const char* v=std::getenv("APEX_TEST_STOP_AFTER_REPLICA");v&&std::to_string(journal_.count())==v)::raise(SIGSTOP);
+#endif
+        }
 #endif
         if(crash_at_&&journal_.count()==crash_at_)::kill(::getpid(),SIGKILL);
 #ifdef APEX_SNAPSHOT
@@ -194,7 +211,20 @@ public:
     void run(unsigned port){listener_=::socket(AF_INET,SOCK_STREAM|SOCK_NONBLOCK|SOCK_CLOEXEC,0);if(listener_<0)throw std::runtime_error("socket");sockaddr_in addr{};addr.sin_family=AF_INET;addr.sin_port=htons(static_cast<std::uint16_t>(port));addr.sin_addr.s_addr=htonl(INADDR_LOOPBACK);if(::bind(listener_,reinterpret_cast<sockaddr*>(&addr),sizeof addr)||::listen(listener_,32))throw std::runtime_error("bind/listen");socklen_t sz=sizeof addr;if(::getsockname(listener_,reinterpret_cast<sockaddr*>(&addr),&sz))throw std::runtime_error("getsockname");std::cout<<"PORT "<<ntohs(addr.sin_port)<<std::endl;
         while(!stop){
 #ifdef APEX_REPLICA
-            if(promote_requested&&role_==Role::Standby){while(!clients_.empty())close_client(clients_.size()-1);role_=Role::Promoted;std::cout<<"PROMOTED "<<journal_.count()<<std::endl;}
+            if(promote_requested&&role_==Role::Standby){
+                promote_requested=0;
+#ifdef APEX_FENCED
+                if(fence_.promote()){
+#endif
+                while(!clients_.empty()){close_client(clients_.size()-1);}
+                role_=Role::Promoted;std::cout<<"PROMOTED "<<journal_.count()<<std::endl;
+#ifdef APEX_FENCED
+                }else std::cout<<"PROMOTION_REFUSED"<<std::endl;
+#endif
+            }
+#ifdef APEX_FENCED
+            fence_.heartbeat();
+#endif
 #endif
             std::vector<pollfd> fds{{listener_,POLLIN,0}};for(auto& c:clients_)fds.push_back({c.fd,static_cast<short>(POLLIN|(c.sent<c.out.size()?POLLOUT:0)),0});const int n=::poll(fds.data(),fds.size(),100);if(n<0){if(errno==EINTR)continue;throw std::runtime_error("poll");}
             for(std::size_t i=clients_.size();i>0;--i){auto ev=fds[i].revents;auto& c=clients_[i-1];if((ev&(POLLERR|POLLNVAL))||((ev&(POLLIN|POLLHUP))&&!readable(c))||((ev&POLLOUT)&&!writable(c)))close_client(i-1);}
