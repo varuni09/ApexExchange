@@ -1,0 +1,2 @@
+Counters unavailable or command failed for baseline; see perf log.
+Counters unavailable or command failed for final; see perf log.

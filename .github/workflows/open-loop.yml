@@ -1,0 +1,19 @@
+name: Open-loop saturation evidence
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  saturation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run fixed-arrival experiment
+        run: bash scripts/run_open_loop.sh "$RUNNER_TEMP/apex-saturation"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apex-saturation-${{ github.sha }}
+          path: ${{ runner.temp }}/apex-saturation
+          if-no-files-found: error
