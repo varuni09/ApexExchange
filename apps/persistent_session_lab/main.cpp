@@ -26,6 +26,31 @@ void on_signal(int){stop=1;}
 constexpr std::size_t max_frame=8192,max_out=65536,max_clients=32,accounts=8;
 void put(V& v,U n,unsigned bytes){for(unsigned i=bytes;i>0;--i)v.push_back(static_cast<std::uint8_t>(n>>((i-1)*8)));}
 V frame(const V& body){if(body.empty()||body.size()>max_frame)throw std::logic_error("frame size");V v;v.reserve(body.size()+2);put(v,body.size(),2);v.insert(v.end(),body.begin(),body.end());return v;}
+#ifdef APEX_REPLICA
+volatile std::sig_atomic_t promote_requested=0;
+void on_promote(int){promote_requested=1;}
+class ReplicaLink {
+    int fd_=-1;
+    static void check(bool ok,const char* msg){if(!ok)throw std::runtime_error(msg);}
+    void transfer(std::uint8_t* p,std::size_t len,bool writing){
+        while(len){auto n=writing?::send(fd_,p,len,MSG_NOSIGNAL) : ::recv(fd_,p,len,0);
+            if(n<0&&errno==EINTR)continue;
+            check(n>0,"replica transport failed");p+=n;len-=static_cast<std::size_t>(n);}
+    }
+public:
+    ~ReplicaLink(){if(fd_>=0)::close(fd_);}
+    V exchange(const V& body){auto out=frame(body);transfer(out.data(),out.size(),true);V h(2);transfer(h.data(),h.size(),false);auto n=be(h,0,2);check(n>0&&n<=max_frame,"replica invalid frame");V reply(n);transfer(reply.data(),reply.size(),false);return reply;}
+    void connect_to(unsigned port,U count,U fingerprint){
+        fd_=::socket(AF_INET,SOCK_STREAM|SOCK_CLOEXEC,0);check(fd_>=0,"replica socket");
+        timeval tv{2,0};int one=1;
+        check(::setsockopt(fd_,SOL_SOCKET,SO_RCVTIMEO,&tv,sizeof tv)==0&&::setsockopt(fd_,SOL_SOCKET,SO_SNDTIMEO,&tv,sizeof tv)==0&&::setsockopt(fd_,IPPROTO_TCP,TCP_NODELAY,&one,sizeof one)==0,"replica socket options");
+        sockaddr_in a{};a.sin_family=AF_INET;a.sin_port=htons(static_cast<std::uint16_t>(port));a.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
+        check(::connect(fd_,reinterpret_cast<sockaddr*>(&a),sizeof a)==0,"replica connect failed");
+        V hello{'S'};put(hello,count,8);put(hello,fingerprint,8);check(exchange(hello)==hello,"replica prefix mismatch");
+    }
+    void replicate(U seq,N owner,const V& request,const V& reply){V b{'P'};put(b,seq,8);put(b,owner,4);b.insert(b.end(),request.begin(),request.end());V expected{'Q'};put(expected,seq,8);expected.insert(expected.end(),reply.begin(),reply.end());check(exchange(b)==expected,"replica exact output mismatch");}
+};
+#endif
 struct Session {U next=1;int fd=-1;V last_request,last_reply;};
 struct Client {int fd;N owner=0;V in,out;std::size_t sent=0;explicit Client(int f):fd(f){in.reserve(max_frame+2);}};
 class Server {
@@ -40,6 +65,11 @@ class Server {
     persistent_lab::Journal journal_;
 #endif
     U crash_at_;
+#ifdef APEX_REPLICA
+    enum class Role {Primary,Standby,Promoted};
+    Role role_=Role::Standby;ReplicaLink replica_;int replica_client_=-1;
+    static void replica_crash(const char* key,U seq){const char* v=std::getenv(key);if(v&&std::to_string(seq)==v)::kill(::getpid(),SIGKILL);}
+#endif
     std::array<Session,accounts> sessions_{};std::vector<Client> clients_;int listener_=-1;
 #ifdef APEX_SNAPSHOT
     U snapshot_every_=0;
@@ -68,7 +98,25 @@ class Server {
 #endif
     bool enqueue(Client& c,const V& v){if(c.out.size()-c.sent+v.size()>max_out)return false;if(c.sent){c.out.erase(c.out.begin(),c.out.begin()+static_cast<std::ptrdiff_t>(c.sent));c.sent=0;}c.out.insert(c.out.end(),v.begin(),v.end());return true;}
     bool error(Client& c,unsigned code,U expected=0){V b{'E',static_cast<std::uint8_t>(code)};put(b,expected,8);return enqueue(c,frame(b));}
+#ifdef APEX_REPLICA
+    bool standby_handle(Client& c,const V& b){
+        if(b[0]=='S'&&b.size()==17&&replica_client_==-1&&be(b,1,8)==journal_.count()&&be(b,9,8)==journal_.committed_fingerprint()){
+            replica_client_=c.fd;return enqueue(c,frame(b));
+        }
+        if(c.fd!=replica_client_||b[0]!='P'||b.size()<24||b.size()>70||journal_.count()==std::numeric_limits<U>::max()||be(b,1,8)!=journal_.count()+1)return false;
+        auto owner=be(b,9,4);if(!owner||owner>accounts)return false;
+        V request(b.begin()+13,b.end());auto& sess=sessions_[owner-1];
+        if(request[0]!='C'||be(request,1,8)!=sess.next||sess.next==std::numeric_limits<U>::max()||(request[9]&~7u)||(request[9]&3u)==3)return false;
+        if(c.out.size()-c.sent+max_frame+2>max_out)return false;
+        V reply=journal_.execute(static_cast<N>(owner),request,[this](N a,const V& r){return apply(a,r);},[](U){});
+        replica_crash("APEX_TEST_CRASH_STANDBY_BEFORE_REPLY",journal_.count());
+        V out{'Q'};put(out,journal_.count(),8);out.insert(out.end(),reply.begin(),reply.end());return enqueue(c,frame(out));
+    }
+#endif
     bool handle(Client& c,const V& b){
+#ifdef APEX_REPLICA
+        if(role_==Role::Standby)return standby_handle(c,b);
+#endif
         if(b[0]=='L'){
             if(c.owner||b.size()!=13)return false;
             const auto owner=be(b,1,4);const auto token=be(b,5,8);
@@ -92,6 +140,9 @@ class Server {
         V reply=apply(c.owner,b);
         journal_.append(c.owner,b,reply);
 #endif
+#ifdef APEX_REPLICA
+        if(role_==Role::Primary){replica_crash("APEX_TEST_CRASH_BEFORE_REPLICA",journal_.count());replica_.replicate(journal_.count(),c.owner,b,reply);replica_crash("APEX_TEST_CRASH_AFTER_REPLICA",journal_.count());}
+#endif
         if(crash_at_&&journal_.count()==crash_at_)::kill(::getpid(),SIGKILL);
 #ifdef APEX_SNAPSHOT
         if(snapshot_every_&&journal_.count()%snapshot_every_==0)checkpoint();
@@ -114,7 +165,11 @@ class Server {
         c.in.erase(c.in.begin(),c.in.begin()+static_cast<std::ptrdiff_t>(off));return c.in.size()<=max_frame+2;
     }
     bool writable(Client& c){if(c.sent==c.out.size())return true;auto n=::send(c.fd,c.out.data()+c.sent,c.out.size()-c.sent,MSG_NOSIGNAL);if(n<0)return errno==EAGAIN||errno==EWOULDBLOCK||errno==EINTR;if(!n)return false;c.sent+=static_cast<std::size_t>(n);if(c.sent==c.out.size()){c.out.clear();c.sent=0;}return true;}
-    void close_client(std::size_t i){auto& c=clients_[i];if(c.owner)sessions_[c.owner-1].fd=-1;::close(c.fd);clients_.erase(clients_.begin()+static_cast<std::ptrdiff_t>(i));}
+    void close_client(std::size_t i){auto& c=clients_[i];
+#ifdef APEX_REPLICA
+        if(replica_client_==c.fd)replica_client_=-1;
+#endif
+        if(c.owner){sessions_[c.owner-1].fd=-1;}::close(c.fd);clients_.erase(clients_.begin()+static_cast<std::ptrdiff_t>(i));}
 public:
     Server(const std::string& path,U crash_at):journal_(path),crash_at_(crash_at){
         #if defined(APEX_SEQUENCED) || defined(APEX_COMMITTED)
@@ -126,11 +181,22 @@ public:
 #endif
         journal_.recover([this](N owner,const V& b){return apply(owner,b);});
         if(!gateway_.check())throw std::runtime_error("recovered invariants failed");
+#ifdef APEX_REPLICA
+        const char* role=std::getenv("APEX_REPLICA_ROLE");
+        if(!role)throw std::runtime_error("explicit replica role required");
+        if(std::string(role)=="primary"){
+            role_=Role::Primary;const char* port=std::getenv("APEX_REPLICA_PORT");if(!port)throw std::runtime_error("replica port required");std::size_t n=0;auto value=std::stoul(port,&n);if(n!=std::string(port).size()||!value||value>65535)throw std::runtime_error("invalid replica port");replica_.connect_to(static_cast<unsigned>(value),journal_.count(),journal_.committed_fingerprint());
+        }else if(std::string(role)!="standby")throw std::runtime_error("invalid replica role");
+#endif
         std::cout<<"RECOVERED "<<journal_.count()<<std::endl;
     }
     ~Server(){for(auto& c:clients_)::close(c.fd);if(listener_>=0)::close(listener_);}
     void run(unsigned port){listener_=::socket(AF_INET,SOCK_STREAM|SOCK_NONBLOCK|SOCK_CLOEXEC,0);if(listener_<0)throw std::runtime_error("socket");sockaddr_in addr{};addr.sin_family=AF_INET;addr.sin_port=htons(static_cast<std::uint16_t>(port));addr.sin_addr.s_addr=htonl(INADDR_LOOPBACK);if(::bind(listener_,reinterpret_cast<sockaddr*>(&addr),sizeof addr)||::listen(listener_,32))throw std::runtime_error("bind/listen");socklen_t sz=sizeof addr;if(::getsockname(listener_,reinterpret_cast<sockaddr*>(&addr),&sz))throw std::runtime_error("getsockname");std::cout<<"PORT "<<ntohs(addr.sin_port)<<std::endl;
-        while(!stop){std::vector<pollfd> fds{{listener_,POLLIN,0}};for(auto& c:clients_)fds.push_back({c.fd,static_cast<short>(POLLIN|(c.sent<c.out.size()?POLLOUT:0)),0});const int n=::poll(fds.data(),fds.size(),100);if(n<0){if(errno==EINTR)continue;throw std::runtime_error("poll");}
+        while(!stop){
+#ifdef APEX_REPLICA
+            if(promote_requested&&role_==Role::Standby){while(!clients_.empty())close_client(clients_.size()-1);role_=Role::Promoted;std::cout<<"PROMOTED "<<journal_.count()<<std::endl;}
+#endif
+            std::vector<pollfd> fds{{listener_,POLLIN,0}};for(auto& c:clients_)fds.push_back({c.fd,static_cast<short>(POLLIN|(c.sent<c.out.size()?POLLOUT:0)),0});const int n=::poll(fds.data(),fds.size(),100);if(n<0){if(errno==EINTR)continue;throw std::runtime_error("poll");}
             for(std::size_t i=clients_.size();i>0;--i){auto ev=fds[i].revents;auto& c=clients_[i-1];if((ev&(POLLERR|POLLNVAL))||((ev&(POLLIN|POLLHUP))&&!readable(c))||((ev&POLLOUT)&&!writable(c)))close_client(i-1);}
             if(fds[0].revents&POLLIN){for(unsigned j=0;j<max_clients;++j){int fd=::accept4(listener_,nullptr,nullptr,SOCK_NONBLOCK|SOCK_CLOEXEC);if(fd<0){if(errno==EINTR)continue;break;}if(clients_.size()==max_clients)::close(fd);else {int one=1;::setsockopt(fd,IPPROTO_TCP,TCP_NODELAY,&one,sizeof one);clients_.emplace_back(fd);}}}
         }if(!gateway_.check())throw std::logic_error("final invariants");
@@ -141,4 +207,8 @@ public:
     }
 };
 }
-int main(int argc,char** argv){try{if(argc!=3&&argc!=4)throw std::invalid_argument("usage: apex_persistent_session_lab PORT JOURNAL [CRASH_AFTER_SYNC_RECORD]");std::size_t n=0;auto port=std::stoul(argv[1],&n);if(n!=std::string(argv[1]).size()||port>65535)throw std::invalid_argument("port");std::signal(SIGTERM,on_signal);std::signal(SIGINT,on_signal);Server s(argv[2],argc==4?std::stoull(argv[3]):0);s.run(static_cast<unsigned>(port));return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}
+int main(int argc,char** argv){try{if(argc!=3&&argc!=4)throw std::invalid_argument("usage: apex_persistent_session_lab PORT JOURNAL [CRASH_AFTER_SYNC_RECORD]");std::size_t n=0;auto port=std::stoul(argv[1],&n);if(n!=std::string(argv[1]).size()||port>65535)throw std::invalid_argument("port");
+#ifdef APEX_REPLICA
+std::signal(SIGUSR1,on_promote);
+#endif
+std::signal(SIGTERM,on_signal);std::signal(SIGINT,on_signal);Server s(argv[2],argc==4?std::stoull(argv[3]):0);s.run(static_cast<unsigned>(port));return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

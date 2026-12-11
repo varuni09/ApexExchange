@@ -99,6 +99,7 @@ public:
     CommittedJournal(const CommittedJournal&)=delete;CommittedJournal& operator=(const CommittedJournal&)=delete;
     ~CommittedJournal(){if(fd_>=0)::close(fd_);}
     std::uint64_t count()const{return count_;}
+    std::uint64_t committed_fingerprint(){require(count_==committed_,"not committed");return prefix_hash(committed_end_);}
     // Snapshot format is distinct from APX3 journal records; no log deletion.
     template<class Restore>std::uint64_t restore_snapshot(Restore restore){
         auto path=snapshot_path();int f=::open(path.c_str(),O_RDONLY|O_CLOEXEC|O_NOFOLLOW|O_NONBLOCK);

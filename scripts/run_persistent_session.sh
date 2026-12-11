@@ -6,10 +6,10 @@ OUT=${1:-$(mktemp -d /tmp/apex-persistent.XXXXXX)}
 mkdir -p "$OUT"; OUT=$(realpath "$OUT")
 [[ -z $(ls -A "$OUT") ]] || { echo 'Output directory must be empty' >&2; exit 2; }
 BUILD=$(mktemp -d); trap 'rm -rf "$BUILD"' EXIT
-ROUNDS=${ROUNDS:-30}; SAN_ROUNDS=${SAN_ROUNDS:-5}; TCP_ROUNDS=${TCP_ROUNDS:-1000}; SAN_TCP_ROUNDS=${SAN_TCP_ROUNDS:-100}
-{ date -u; git rev-parse HEAD; git status --short; uname -a; c++ --version; echo "ROUNDS=$ROUNDS SAN_ROUNDS=$SAN_ROUNDS TCP_ROUNDS=$TCP_ROUNDS SAN_TCP_ROUNDS=$SAN_TCP_ROUNDS"; } > "$OUT/environment.txt"
+ROUNDS=${ROUNDS:-30}; SAN_ROUNDS=${SAN_ROUNDS:-5}; TCP_ROUNDS=${TCP_ROUNDS:-1000}; SAN_TCP_ROUNDS=${SAN_TCP_ROUNDS:-100}; REPLICA_ROUNDS=${REPLICA_ROUNDS:-1000}; SAN_REPLICA_ROUNDS=${SAN_REPLICA_ROUNDS:-100}
+{ date -u; git rev-parse HEAD; git status --short; uname -a; c++ --version; echo "ROUNDS=$ROUNDS SAN_ROUNDS=$SAN_ROUNDS TCP_ROUNDS=$TCP_ROUNDS SAN_TCP_ROUNDS=$SAN_TCP_ROUNDS REPLICA_ROUNDS=$REPLICA_ROUNDS SAN_REPLICA_ROUNDS=$SAN_REPLICA_ROUNDS"; } > "$OUT/environment.txt"
 for mode in release sanitized; do
-  if [[ $mode == release ]]; then cfg=Release; san=OFF; rounds=$ROUNDS; tcp=$TCP_ROUNDS; else cfg=Debug; san=ON; rounds=$SAN_ROUNDS; tcp=$SAN_TCP_ROUNDS; fi
+  if [[ $mode == release ]]; then cfg=Release; san=OFF; rounds=$ROUNDS; tcp=$TCP_ROUNDS; replica=$REPLICA_ROUNDS; else cfg=Debug; san=ON; rounds=$SAN_ROUNDS; tcp=$SAN_TCP_ROUNDS; replica=$SAN_REPLICA_ROUNDS; fi
   cmake -S apps/persistent_session_lab -B "$BUILD/$mode" -DCMAKE_BUILD_TYPE="$cfg" -DAPEX_OUCH_SANITIZE="$san" 2>&1 | tee "$OUT/$mode-configure.log"
   cmake --build "$BUILD/$mode" -j2 2>&1 | tee "$OUT/$mode-build.log"
   ASAN_OPTIONS=halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 timeout 300 python3 apps/persistent_session_lab/test_session.py "$BUILD/$mode/apex_persistent_session_lab" --rounds "$tcp" 2>&1 | tee "$OUT/$mode-tcp.log"
@@ -20,6 +20,7 @@ for mode in release sanitized; do
   ASAN_OPTIONS=halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 timeout 300 python3 apps/persistent_session_lab/test_committed.py "$BUILD/$mode/apex_committed_session" --legacy "$BUILD/$mode/apex_sequenced_session" 2>&1 | tee "$OUT/$mode-committed-recovery.log"
   ASAN_OPTIONS=halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 timeout 300 python3 apps/persistent_session_lab/test_session.py "$BUILD/$mode/apex_snapshot_session" --rounds "$tcp" 2>&1 | tee "$OUT/$mode-snapshot-tcp.log"
   ASAN_OPTIONS=halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 timeout 300 python3 apps/persistent_session_lab/test_snapshot.py "$BUILD/$mode/apex_snapshot_session" 2>&1 | tee "$OUT/$mode-snapshot-recovery.log"
+  ASAN_OPTIONS=halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 timeout 300 python3 apps/persistent_session_lab/test_replica.py "$BUILD/$mode/apex_replicated_session" --rounds "$replica" 2>&1 | tee "$OUT/$mode-replica.log"
 done
 (cd "$OUT" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
 echo "Evidence: $OUT"

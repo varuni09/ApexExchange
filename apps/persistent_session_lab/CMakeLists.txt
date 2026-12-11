@@ -42,3 +42,13 @@ if(APEX_OUCH_SANITIZE)
  target_compile_options(apex_snapshot_session PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie)
  target_link_options(apex_snapshot_session PRIVATE -fsanitize=address,undefined -no-pie)
 endif()
+
+# Synchronous two-process replica; manual promotion only, no quorum/fencing.
+add_executable(apex_replicated_session main.cpp ${ROOT}/src/core/order.cpp ${ROOT}/src/orderbook/order_book.cpp)
+target_include_directories(apex_replicated_session PRIVATE ${ROOT}/include)
+target_compile_definitions(apex_replicated_session PRIVATE APEX_COMMITTED=1 APEX_REPLICA=1)
+target_compile_options(apex_replicated_session PRIVATE -Wall -Wextra -Wpedantic -Werror)
+if(APEX_OUCH_SANITIZE)
+ target_compile_options(apex_replicated_session PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie)
+ target_link_options(apex_replicated_session PRIVATE -fsanitize=address,undefined -no-pie)
+endif()
