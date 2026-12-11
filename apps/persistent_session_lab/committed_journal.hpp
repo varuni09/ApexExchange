@@ -74,10 +74,19 @@ class CommittedJournal {
         r.payload.assign(b.begin()+header_,b.end()-4);return true;
     }
     void write_record(std::uint8_t kind,std::uint64_t seq,const Bytes& payload){
-        require((kind==1&&payload.size()>=15&&payload.size()<=61)||(kind==2&&payload.size()>=2&&payload.size()<=max_payload_),"sequencer record size");
-        Bytes b(header_+payload.size()+4);store(b.data(),magic_,4);b[4]=kind;store(b.data()+5,seq,8);store(b.data()+13,payload.size(),4);
-        std::copy(payload.begin(),payload.end(),b.begin()+header_);store(b.data()+b.size()-4,crc(b.data(),b.size()-4),4);
-        std::size_t n=0;while(n<b.size()){auto w=::write(fd_,b.data()+n,b.size()-n);if(w<0&&errno==EINTR)continue;require(w>0,"sequencer write failed");n+=static_cast<std::size_t>(w);}sync();
+        const auto len=payload.size();
+        // Bound the payload explicitly before computing offsets. A fixed buffer
+        // also avoids optimizer-dependent vector destination-size inference.
+        if(len>max_payload_ || !((kind==1&&len>=15&&len<=61)||(kind==2&&len>=2)))
+            throw std::runtime_error("sequencer record size");
+        std::array<std::uint8_t,header_+max_payload_+4> record{};
+        const auto crc_offset=header_+len;
+        const auto size=crc_offset+4;
+        store(record.data(),magic_,4);record[4]=kind;
+        store(record.data()+5,seq,8);store(record.data()+13,len,4);
+        for(std::size_t i=0;i<len;++i)record[header_+i]=payload[i];
+        store(record.data()+crc_offset,crc(record.data(),crc_offset),4);
+        std::size_t n=0;while(n<size){auto w=::write(fd_,record.data()+n,size-n);if(w<0&&errno==EINTR)continue;require(w>0,"sequencer write failed");n+=static_cast<std::size_t>(w);}sync();
     }
     template<class Apply> static Bytes apply_input(const Record& r,Apply& apply){
         const auto owner=load(r.payload.data(),4);require(owner>=1&&owner<=8,"sequencer owner invalid");
