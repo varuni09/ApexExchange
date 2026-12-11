@@ -1,5 +1,6 @@
 #include "../ouch_gateway_lab/gateway.hpp"
 #include "journal.hpp"
+#include "business_reply.hpp"
 #ifdef APEX_COMMITTED
 #include "committed_journal.hpp"
 #elif defined(APEX_SEQUENCED)
@@ -168,13 +169,8 @@ class Server {
     }
     V apply(N owner,const V& b){
         auto& s=sessions_.at(owner-1);
-        if(b.size()<11||b.size()>57||b[0]!='C'||be(b,1,8)!=s.next||s.next==std::numeric_limits<U>::max())throw std::runtime_error("invalid journal sequence");
-        const U seq=s.next;const auto flags=b[9];if((flags&~7u)||(flags&3u)==3)throw std::runtime_error("invalid journal flags");
-        Policy p{static_cast<ExecutionMode>(flags&3u),bool(flags&4u)};
-        const auto r=gateway_.handle(owner,Bytes(b.data()+10,b.size()-10),p);
-        const auto& trades=gateway_.trades();V reply{'R'};put(reply,seq,8);put(reply,static_cast<unsigned>(r.code),2);put(reply,r.id,8);put(reply,r.filled,4);put(reply,r.resting,4);put(reply,r.cancelled,4);put(reply,trades.size(),2);
-        for(const auto& t:trades){put(reply,t.buy_order_id,8);put(reply,t.sell_order_id,8);put(reply,static_cast<U>(t.price),8);put(reply,t.quantity,4);}
-        s.last_request=b;s.last_reply=frame(reply);++s.next;
+        s.last_reply=persistent_lab::business_reply(gateway_,owner,b,s.next);
+        s.last_request=b;++s.next;
         return s.last_reply;
     }
     bool readable(Client& c){std::uint8_t buf[4096];const auto n=::recv(c.fd,buf,sizeof buf,0);if(n==0)return false;if(n<0)return errno==EAGAIN||errno==EWOULDBLOCK||errno==EINTR;

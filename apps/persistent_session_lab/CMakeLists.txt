@@ -62,3 +62,12 @@ if(APEX_OUCH_SANITIZE)
  target_compile_options(apex_fenced_session PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie)
  target_link_options(apex_fenced_session PRIVATE -fsanitize=address,undefined -no-pie)
 endif()
+
+# Read-only exact replay and deterministic event export of an authoritative stopped journal.
+add_executable(apex_export_committed export_committed.cpp ${ROOT}/src/core/order.cpp ${ROOT}/src/orderbook/order_book.cpp)
+target_include_directories(apex_export_committed PRIVATE ${ROOT}/include)
+target_compile_options(apex_export_committed PRIVATE -Wall -Wextra -Wpedantic -Werror)
+if(APEX_OUCH_SANITIZE)
+ target_compile_options(apex_export_committed PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie)
+ target_link_options(apex_export_committed PRIVATE -fsanitize=address,undefined -no-pie)
+endif()

@@ -22,6 +22,7 @@ for mode in release sanitized; do
   ASAN_OPTIONS=halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 timeout 300 python3 apps/persistent_session_lab/test_snapshot.py "$BUILD/$mode/apex_snapshot_session" 2>&1 | tee "$OUT/$mode-snapshot-recovery.log"
   ASAN_OPTIONS=halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 timeout 300 python3 apps/persistent_session_lab/test_replica.py "$BUILD/$mode/apex_replicated_session" --rounds "$replica" 2>&1 | tee "$OUT/$mode-replica.log"
   ASAN_OPTIONS=halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 timeout 300 python3 apps/persistent_session_lab/test_fenced.py "$BUILD/$mode/apex_fenced_session" --rounds "$replica" 2>&1 | tee "$OUT/$mode-fenced.log"
+  ASAN_OPTIONS=halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 timeout 300 python3 apps/persistent_session_lab/test_events.py "$BUILD/$mode/apex_replicated_session" "$BUILD/$mode/apex_export_committed" --rounds "$tcp" --output "$OUT/$mode-events.txt" 2>&1 | tee "$OUT/$mode-events.log"
 done
 (cd "$OUT" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
 echo "Evidence: $OUT"
