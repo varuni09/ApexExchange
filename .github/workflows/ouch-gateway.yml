@@ -1,0 +1,28 @@
+name: OUCH gateway and risk evidence
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'apps/ouch_gateway_lab/**'
+      - 'scripts/run_ouch_gateway.sh'
+      - '.github/workflows/ouch-gateway.yml'
+      - 'src/core/**'
+      - 'src/orderbook/**'
+      - 'include/apex/**'
+permissions:
+  contents: read
+jobs:
+  gateway:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Native gateway and sanitizer verification
+        run: bash scripts/run_ouch_gateway.sh "$RUNNER_TEMP/apex-ouch-evidence"
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: apex-ouch-evidence-${{ github.sha }}
+          path: ${{ runner.temp }}/apex-ouch-evidence
+          if-no-files-found: error

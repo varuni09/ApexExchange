@@ -1,0 +1,13 @@
+page exhaustion, 40000 recycle operations, zero observed C++ allocations, partial-page boundaries passed
+sparse width=65536 seed=42: verified 100000 commands
+sparse width=65536 seed=123: verified 100000 commands
+sparse width=65536 seed=2027: verified 100000 commands
+sparse width=1048576 seed=42: verified 100000 commands
+sparse width=1048576 seed=123: verified 100000 commands
+sparse width=1048576 seed=2027: verified 100000 commands
+uniform width=65536 seed=42: verified 100000 commands
+uniform width=65536 seed=123: verified 100000 commands
+uniform width=65536 seed=2027: verified 100000 commands
+uniform width=1048576 seed=42: verified 100000 commands
+uniform width=1048576 seed=123: verified 100000 commands
+uniform width=1048576 seed=2027: verified 100000 commands
