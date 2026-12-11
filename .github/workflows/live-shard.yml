@@ -1,0 +1,25 @@
+name: Live sharded matching evidence
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'apps/live_shard_lab/**'
+      - 'scripts/run_live_shard.sh'
+      - 'scripts/summarize_live_shard.py'
+      - '.github/workflows/live-shard.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and verify live sharding
+        run: bash scripts/run_live_shard.sh "$RUNNER_TEMP/apex-live-shard"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apex-live-shard-evidence-${{ github.sha }}
+          path: ${{ runner.temp }}/apex-live-shard
+          if-no-files-found: warn

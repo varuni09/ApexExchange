@@ -1,0 +1,3 @@
+directed symbol isolation, FIFO, duplicate, cancel and exact replay passed
+balanced,42,16,2,20000,unpin,25197992,793714,13170,113611,422,10069,exact
+hot,42,16,2,20000,unpin,37669166,530938,13768,118620,204,18987,exact
