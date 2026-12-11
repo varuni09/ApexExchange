@@ -1,0 +1,25 @@
+name: Response dispatch evidence
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'apps/response_dispatch_lab/**'
+      - 'scripts/run_response_dispatch.sh'
+      - 'scripts/summarize_response_dispatch.py'
+      - '.github/workflows/response-dispatch.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and verify response dispatch
+        run: bash scripts/run_response_dispatch.sh "$RUNNER_TEMP/apex-dispatch"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apex-dispatch-evidence-${{ github.sha }}
+          path: ${{ runner.temp }}/apex-dispatch
+          if-no-files-found: warn
