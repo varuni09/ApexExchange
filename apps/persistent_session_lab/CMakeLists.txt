@@ -12,3 +12,13 @@ if(APEX_OUCH_SANITIZE)
  target_compile_options(apex_persistent_session_lab PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie)
  target_link_options(apex_persistent_session_lab PRIVATE -fsanitize=address,undefined -no-pie)
 endif()
+
+# Same server implementation, explicit new journal format; no implicit migration.
+add_executable(apex_sequenced_session main.cpp ${ROOT}/src/core/order.cpp ${ROOT}/src/orderbook/order_book.cpp)
+target_include_directories(apex_sequenced_session PRIVATE ${ROOT}/include)
+target_compile_definitions(apex_sequenced_session PRIVATE APEX_SEQUENCED=1)
+target_compile_options(apex_sequenced_session PRIVATE -Wall -Wextra -Wpedantic -Werror)
+if(APEX_OUCH_SANITIZE)
+ target_compile_options(apex_sequenced_session PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie)
+ target_link_options(apex_sequenced_session PRIVATE -fsanitize=address,undefined -no-pie)
+endif()

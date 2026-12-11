@@ -1,5 +1,8 @@
 #include "../ouch_gateway_lab/gateway.hpp"
 #include "journal.hpp"
+#ifdef APEX_SEQUENCED
+#include "sequenced_journal.hpp"
+#endif
 #include <arpa/inet.h>
 #include <poll.h>
 #include <netinet/tcp.h>
@@ -7,6 +10,7 @@
 #include <unistd.h>
 #include <cerrno>
 #include <csignal>
+#include <cstdlib>
 #include <iostream>
 #include <optional>
 #include <string>
@@ -23,7 +27,13 @@ struct Session {U next=1;int fd=-1;V last_request,last_reply;};
 struct Client {int fd;N owner=0;V in,out;std::size_t sent=0;explicit Client(int f):fd(f){in.reserve(max_frame+2);}};
 class Server {
     OrderBook book_{256}; Gateway<> gateway_{book_,std::vector<Limits>(accounts),256};
-    persistent_lab::Journal journal_; U crash_at_;
+    #ifdef APEX_SEQUENCED
+    persistent_lab::SequencedJournal journal_;
+    U crash_input_at_=0;
+#else
+    persistent_lab::Journal journal_;
+#endif
+    U crash_at_;
     std::array<Session,accounts> sessions_{};std::vector<Client> clients_;int listener_=-1;
     bool enqueue(Client& c,const V& v){if(c.out.size()-c.sent+v.size()>max_out)return false;if(c.sent){c.out.erase(c.out.begin(),c.out.begin()+static_cast<std::ptrdiff_t>(c.sent));c.sent=0;}c.out.insert(c.out.end(),v.begin(),v.end());return true;}
     bool error(Client& c,unsigned code,U expected=0){V b{'E',static_cast<std::uint8_t>(code)};put(b,expected,8);return enqueue(c,frame(b));}
@@ -45,8 +55,12 @@ class Server {
         const auto flags=b[9];if((flags&~7u)||(flags&3u)==3)return error(c,4,s.next);
         // Reserve output capacity before applying; if slow consumer, disconnect without consuming sequence.
         if(c.out.size()-c.sent+max_frame+2>max_out)return false;
+        #ifdef APEX_SEQUENCED
+        V reply=journal_.execute(c.owner,b,[this](N owner,const V& request){return apply(owner,request);},[this](U seq){if(crash_input_at_&&seq==crash_input_at_)::kill(::getpid(),SIGKILL);});
+#else
         V reply=apply(c.owner,b);
         journal_.append(c.owner,b,reply);
+#endif
         if(crash_at_&&journal_.count()==crash_at_)::kill(::getpid(),SIGKILL);
         return enqueue(c,reply);
     }
@@ -69,6 +83,9 @@ class Server {
     void close_client(std::size_t i){auto& c=clients_[i];if(c.owner)sessions_[c.owner-1].fd=-1;::close(c.fd);clients_.erase(clients_.begin()+static_cast<std::ptrdiff_t>(i));}
 public:
     Server(const std::string& path,U crash_at):journal_(path),crash_at_(crash_at){
+        #ifdef APEX_SEQUENCED
+        if(const char* value=std::getenv("APEX_TEST_CRASH_AFTER_INPUT"))crash_input_at_=std::stoull(value);
+#endif
         journal_.recover([this](N owner,const V& b){return apply(owner,b);});
         if(!gateway_.check())throw std::runtime_error("recovered invariants failed");
         std::cout<<"RECOVERED "<<journal_.count()<<std::endl;

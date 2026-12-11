@@ -14,6 +14,8 @@ for mode in release sanitized; do
   cmake --build "$BUILD/$mode" -j2 2>&1 | tee "$OUT/$mode-build.log"
   ASAN_OPTIONS=halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 timeout 300 python3 apps/persistent_session_lab/test_session.py "$BUILD/$mode/apex_persistent_session_lab" --rounds "$tcp" 2>&1 | tee "$OUT/$mode-tcp.log"
   ASAN_OPTIONS=halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 timeout 300 python3 apps/persistent_session_lab/test_recovery.py "$BUILD/$mode/apex_persistent_session_lab" --rounds "$rounds" 2>&1 | tee "$OUT/$mode-recovery.log"
+  ASAN_OPTIONS=halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 timeout 300 python3 apps/persistent_session_lab/test_session.py "$BUILD/$mode/apex_sequenced_session" --rounds "$tcp" 2>&1 | tee "$OUT/$mode-sequenced-tcp.log"
+  ASAN_OPTIONS=halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 timeout 300 python3 apps/persistent_session_lab/test_sequenced.py "$BUILD/$mode/apex_sequenced_session" --legacy "$BUILD/$mode/apex_persistent_session_lab" 2>&1 | tee "$OUT/$mode-sequenced-recovery.log"
 done
 (cd "$OUT" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
 echo "Evidence: $OUT"

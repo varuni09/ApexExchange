@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <algorithm>
 #include <cerrno>
 #include <cstdint>
 #include <filesystem>
@@ -23,6 +24,7 @@ public:
     explicit Journal(const std::filesystem::path& path){
         fd_=::open(path.c_str(),O_RDWR|O_CREAT|O_CLOEXEC|O_NOFOLLOW|O_NONBLOCK,0600);require(fd_>=0,"journal open failed");
         try{struct stat st{};require(::fstat(fd_,&st)==0&&S_ISREG(st.st_mode),"journal must be regular file");require(::flock(fd_,LOCK_EX|LOCK_NB)==0,"journal already locked");
+            if(st.st_size>0){std::array<std::uint8_t,4> m{},expected{};store(expected.data(),0x41505831u,4);ssize_t n;do{n=::pread(fd_,m.data(),m.size(),0);}while(n<0&&errno==EINTR);require(n>0&&std::equal(m.begin(),m.begin()+n,expected.begin()),"journal incompatible format");}
             auto dir=path.parent_path();if(dir.empty())dir=".";int d=::open(dir.c_str(),O_RDONLY|O_DIRECTORY|O_CLOEXEC);require(d>=0,"directory open failed");int r;do{r=::fsync(d);}while(r<0&&errno==EINTR);::close(d);require(r==0,"directory sync failed");
         }catch(...){::close(fd_);throw;}
     }
