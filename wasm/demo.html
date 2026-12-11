@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ApexExchange engine in the browser</title>
+<style>
+  :root { --bg:#0e1116; --panel:#151a22; --line:#262d38; --text:#d7dde6; --dim:#8693a5; --buy:#2fbf71; --sell:#e5534b; --accent:#5aa9ff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.4 system-ui, sans-serif; }
+  .num, td, input, button, pre { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  header { padding:14px 16px; border-bottom:1px solid var(--line); display:flex; flex-wrap:wrap; gap:8px 20px; align-items:baseline; }
+  header h1 { margin:0; font-size:16px; }
+  header p { margin:0; color:var(--dim); font-size:12px; max-width:70ch; }
+  main { display:grid; grid-template-columns: minmax(260px,320px) minmax(300px,1fr) minmax(280px,1fr); gap:12px; padding:12px; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:12px; min-width:0; }
+  h2 { margin:0 0 8px; font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--dim); font-weight:600; }
+  .row { display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap; }
+  label { display:block; font-size:12px; color:var(--dim); margin-bottom:2px; }
+  input { width:100%; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:4px; padding:7px 8px; font-size:14px; }
+  input:disabled { opacity:.45; }
+  button { background:#1d2531; color:var(--text); border:1px solid var(--line); border-radius:4px; padding:7px 10px; font-size:13px; cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  button.buy { border-color:var(--buy); color:var(--buy); } button.sell { border-color:var(--sell); color:var(--sell); }
+  button.on.buy { background:var(--buy); color:#06110b; } button.on.sell { background:var(--sell); color:#190807; } button.on { background:#2a3546; }
+  .grow { flex:1; min-width:90px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+  .chip { border:1px solid var(--line); border-radius:999px; padding:2px 9px; font-size:12px; color:var(--dim); }
+  .chip b { color:var(--text); font-weight:600; } .chip.ok b { color:var(--buy); } .chip.bad b { color:var(--sell); }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  td, th { padding:2px 6px; text-align:right; white-space:nowrap; } th { color:var(--dim); font-weight:500; font-size:11px; }
+  td:first-child, th:first-child { text-align:left; }
+  .ladder tr { cursor:pointer; } .ladder tr.mid { cursor:default; }
+  .ask td.p { color:var(--sell); } .bid td.p { color:var(--buy); }
+  .mid td { color:var(--dim); border-top:1px solid var(--line); border-bottom:1px solid var(--line); text-align:center; font-size:12px; }
+  .scroll { max-height:300px; overflow:auto; }
+  pre { margin:0; max-height:260px; overflow:auto; font-size:12px; color:var(--dim); white-space:pre-wrap; word-break:break-all; }
+  .msg { min-height:1.4em; font-size:12px; margin-top:6px; } .msg.err { color:var(--sell); } .msg.ok { color:var(--dim); }
+  .step { border-left:2px solid var(--line); padding:4px 10px; margin:6px 0; font-size:13px; } .step.now { border-color:var(--accent); }
+  .step small { color:var(--dim); display:block; }
+  .note { color:var(--dim); font-size:12px; }
+  #boot { padding:30px 16px; color:var(--dim); }
+  .cancelbtn { padding:0 6px; font-size:11px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>ApexExchange: C++ order book running in your browser</h1>
+  <p>Every order below is matched by the project's C++ <code>OrderBook</code>, compiled to WebAssembly. This page contains no matching logic. Data is synthetic. Prices are integer ticks (1 tick = $0.0001).</p>
+</header>
+<div id="boot">Loading the WebAssembly engine…</div>
+<main id="app" hidden>
+  <section>
+    <h2>Order entry</h2>
+    <div class="row">
+      <button id="bBuy" class="buy on grow">Buy</button><button id="bSell" class="sell grow">Sell</button>
+    </div>
+    <div class="row">
+      <button id="tLimit" class="on grow">Limit</button><button id="tMarket" class="grow">Market</button>
+    </div>
+    <div class="row">
+      <div class="grow"><label for="price">Price ($)</label><input id="price" inputmode="decimal" value="100.00"></div>
+      <div class="grow"><label for="qty">Quantity</label><input id="qty" inputmode="numeric" value="10"></div>
+    </div>
+    <div class="row"><button id="send" class="grow">Send order</button></div>
+    <div id="msg" class="msg ok"></div>
+    <h2 style="margin-top:14px">Session</h2>
+    <div class="row">
+      <button id="seed" class="grow">Add synthetic flow (500 ops)</button>
+      <button id="reset" class="grow">Reset</button>
+    </div>
+    <p class="note">Limits enforced inside the C++ module: 5,000 resting orders, quantity up to 1,000,000, price $0.0001 to $100,000, last 10,000 trades kept.</p>
+    <h2 style="margin-top:14px">Guided demonstration</h2>
+    <div class="row"><button id="guideStart" class="grow">Start</button><button id="guideNext" class="grow" disabled>Next step</button></div>
+    <div id="guide"></div>
+  </section>
+  <section>
+    <div class="chips" id="chips"></div>
+    <h2>Order book (click a price to use it)</h2>
+    <table class="ladder"><thead><tr><th>Price</th><th>Qty</th><th>Orders</th></tr></thead><tbody id="ladder"></tbody></table>
+    <h2 style="margin-top:14px">Resting orders (oldest first within a price)</h2>
+    <div class="scroll"><table><thead><tr><th>ID</th><th>Side</th><th>Price</th><th>Qty</th><th></th></tr></thead><tbody id="orders"></tbody></table></div>
+  </section>
+  <section>
+    <h2>Trades (latest first)</h2>
+    <div class="scroll"><table><thead><tr><th>#</th><th>Price</th><th>Qty</th><th>Buy</th><th>Sell</th></tr></thead><tbody id="trades"></tbody></table></div>
+    <h2 style="margin-top:14px">Raw engine response</h2>
+    <pre id="raw">(nothing sent yet)</pre>
+  </section>
+</main>
+<script type="module">
+import createApexEngine from './dist/apex_engine.mjs';
+import { createEngine } from './engine.mjs';
+
+const $ = (id) => document.getElementById(id);
+const fmt = (t) => `${Math.trunc(t / 10000)}.${String(t % 10000).padStart(4, '0')}`;   // integer ticks -> "100.1000"
+const toTicks = (s) => { const m = /^(\d{1,6})(?:\.(\d{1,4}))?$/.exec(s.trim()); return m ? Number(m[1]) * 10000 + Number((m[2] || '').padEnd(4, '0')) : NaN; };
+
+let E, S, side = 0, type = 0, guideStep = -1, lastSeq = 0;
+const tradeRows = [];
+
+function td(text, cls) { const c = document.createElement('td'); c.textContent = text; if (cls) c.className = cls; return c; }
+function msg(text, err) { $('msg').textContent = text; $('msg').className = 'msg ' + (err ? 'err' : 'ok'); }
+function chip(label, value, cls) { const c = document.createElement('span'); c.className = 'chip ' + (cls || ''); c.append(label + ' '); const b = document.createElement('b'); b.textContent = value; c.append(b); return c; }
+
+function render(resp) {
+  const snap = S.snapshot();
+  const chips = $('chips'); chips.replaceChildren(
+    chip('Best bid', snap.best_bid == null ? '–' : fmt(snap.best_bid)),
+    chip('Best ask', snap.best_ask == null ? '–' : fmt(snap.best_ask)),
+    chip('Spread', snap.spread == null ? '–' : fmt(snap.spread)),
+    chip('Resting', String(snap.order_count)),
+    chip('Trades', String(snap.trade_count)),
+    chip('Invariants', snap.invariants_ok ? 'OK' : 'VIOLATED', snap.invariants_ok ? 'ok' : 'bad'));
+  const maxQty = Math.max(1, ...snap.bids.slice(0, 12).map((l) => l.qty), ...snap.asks.slice(0, 12).map((l) => l.qty));
+  const ladder = $('ladder'); ladder.replaceChildren();
+  const addRow = (l, cls) => {
+    const tr = document.createElement('tr'); tr.className = cls;
+    tr.append(td(fmt(l.price), 'p'), td(String(l.qty)), td(String(l.orders)));
+    const pct = Math.max(2, Math.round(100 * l.qty / maxQty));
+    const col = cls === 'ask' ? '229,83,75' : '47,191,113';
+    tr.style.background = `linear-gradient(to left, rgba(${col},.22) ${pct}%, transparent ${pct}%)`;
+    tr.onclick = () => { $('price').value = fmt(l.price).replace(/0+$/, '').replace(/\.$/, '.00'); };
+    ladder.append(tr);
+  };
+  snap.asks.slice(0, 12).reverse().forEach((l) => addRow(l, 'ask'));
+  const mid = document.createElement('tr'); mid.className = 'mid'; const mc = td(snap.spread == null ? 'no spread' : 'spread ' + fmt(snap.spread)); mc.colSpan = 3; mid.append(mc); ladder.append(mid);
+  snap.bids.slice(0, 12).forEach((l) => addRow(l, 'bid'));
+
+  const ob = $('orders'); ob.replaceChildren();
+  for (const o of snap.orders.slice(0, 60)) {
+    const tr = document.createElement('tr');
+    tr.append(td(String(o.id)), td(o.side, o.side === 'Buy' ? 'bid' : 'ask'), td(fmt(o.price)), td(String(o.qty)));
+    const b = document.createElement('button'); b.textContent = 'cancel'; b.className = 'cancelbtn';
+    b.onclick = () => { const r = S.cancel(o.id); $('raw').textContent = JSON.stringify(r, null, 1); msg(r.error ? r.error : (r.cancelled ? `Order ${o.id} cancelled` : `Order ${o.id} was not in the book`), !!r.error); render(); };
+    const c = document.createElement('td'); c.append(b); tr.append(c); ob.append(tr);
+  }
+  // Trades: fetch what is new since last render.
+  const t = S.trades(lastSeq); lastSeq = t.last_seq;
+  for (const x of t.trades) tradeRows.unshift(x);
+  tradeRows.length = Math.min(tradeRows.length, 200);
+  const tb = $('trades'); tb.replaceChildren();
+  for (const x of tradeRows) {
+    const tr = document.createElement('tr');
+    tr.append(td(String(x.seq)), td(fmt(x.price), x.aggressor === 'Buy' ? 'bid' : 'ask'), td(String(x.qty)), td(String(x.buy)), td(String(x.sell)));
+    tb.append(tr);
+  }
+  if (resp !== undefined) $('raw').textContent = JSON.stringify(resp, null, 1);
+}
+
+function summarize(r) {
+  if (r.error) return r.error;
+  const parts = [`Order ${r.id}: filled ${r.filled}`, `resting ${r.resting}`];
+  if (r.cancelled) parts.push(`cancelled ${r.cancelled}`);
+  if (r.trades.length) parts.push(r.trades.map((x) => `${x.qty}@${fmt(x.price)} vs #${x.aggressor === 'Buy' ? x.sell : x.buy}`).join(', '));
+  return parts.join(' · ');
+}
+function send(sd, ty, priceTicks, qty) { const r = S.submit(sd, ty, priceTicks, qty); render(r); msg(summarize(r), !!r.error); return r; }
+
+function setSide(s) { side = s; $('bBuy').classList.toggle('on', s === 0); $('bSell').classList.toggle('on', s === 1); }
+function setType(t) { type = t; $('tLimit').classList.toggle('on', t === 0); $('tMarket').classList.toggle('on', t === 1); $('price').disabled = t === 1; }
+$('bBuy').onclick = () => setSide(0); $('bSell').onclick = () => setSide(1);
+$('tLimit').onclick = () => setType(0); $('tMarket').onclick = () => setType(1);
+$('send').onclick = () => {
+  const qty = Number($('qty').value.trim());
+  if (!/^\d{1,7}$/.test($('qty').value.trim())) return msg('Quantity must be a whole number.', true);
+  let p = 0;
+  if (type === 0) { p = toTicks($('price').value); if (Number.isNaN(p)) return msg('Price must look like 100.25 (up to 4 decimals).', true); }
+  send(side, type, p, qty);
+};
+$('seed').onclick = () => { const r = S.seedMarket(Math.floor(Math.random() * 1e9), 500); render(r); msg(r.error ? r.error : `Synthetic flow added (random seed, run through the same engine). Resting orders: ${r.resting}`, !!r.error); };
+$('reset').onclick = () => { lastSeq = 0; tradeRows.length = 0; guideStep = -1; $('guide').replaceChildren(); $('guideNext').disabled = true; render(S.reset()); msg('Session reset.'); };
+
+// Guided demonstration: each step sends real orders and then reports what the engine actually returned.
+const steps = [
+  { title: '1. Add resting orders', note: 'Four bids and three asks go into an empty book. Nothing trades because no price crosses.',
+    run: () => [[0,0,999000,10],[0,0,999000,10],[0,0,998000,5],[0,0,995000,20],[1,0,1001000,10],[1,0,1002000,10],[1,0,1015000,20]].map((a) => S.submit(...a)) },
+  { title: '2. FIFO priority and partial execution', note: 'A sell for 15 at $99.90 meets two bids at the same price. The older order (#1) must fill first; #2 is only partly filled.',
+    run: () => [S.submit(1,0,999000,15)] },
+  { title: '3. Execution at the resting price', note: 'A buy limit at $101.00 is willing to pay more than the best ask ($100.10), but the trade happens at the resting order\'s price.',
+    run: () => [S.submit(0,0,1010000,5)] },
+  { title: '4. Sweeping several price levels', note: 'A buy for 30 at $101.00 takes the rest of the $100.10 level, then the $100.20 level. What cannot trade rests at $101.00.',
+    run: () => [S.submit(0,0,1010000,30)] },
+  { title: '5. Market order remainder is cancelled', note: 'A market sell for 100 trades against every bid it can reach. The part that finds no buyer is cancelled, never rested.',
+    run: () => [S.submit(1,1,0,100)] },
+  { title: '6. Cancelling a resting order', note: 'Two new bids are placed. The first is cancelled by its id; the second stays in the book.',
+    run: () => { const r1 = S.submit(0,0,990000,10); const r2 = S.submit(0,0,985000,10); const c = S.cancel(r1.id); return [r1, r2, c]; } },
+];
+function runGuide() {
+  if (guideStep >= steps.length - 1) return;
+  guideStep++;
+  const st = steps[guideStep];
+  const res = st.run();
+  render(res.length === 1 ? res[0] : res);
+  const div = document.createElement('div'); div.className = 'step now';
+  div.append(Object.assign(document.createElement('b'), { textContent: st.title }));
+  const n = document.createElement('small'); n.textContent = st.note; div.append(n);
+  const w = document.createElement('small'); w.textContent = 'Engine said: ' + res.map((r) => (r.trades ? summarize(r) : (r.error ? r.error : `cancel of order ${r.id}: ${r.cancelled}`))).join(' | '); w.style.color = '#d7dde6'; div.append(w);
+  $('guide').querySelectorAll('.step').forEach((e) => e.classList.remove('now'));
+  $('guide').append(div);
+  $('guideNext').disabled = guideStep >= steps.length - 1;
+  $('guideNext').textContent = guideStep >= steps.length - 1 ? 'Done' : 'Next step';
+}
+$('guideStart').onclick = () => { lastSeq = 0; tradeRows.length = 0; S.reset(); guideStep = -1; $('guide').replaceChildren(); render(); runGuide(); };
+$('guideNext').onclick = runGuide;
+
+try {
+  E = await createEngine(createApexEngine);
+  S = E.newSession();
+  $('boot').hidden = true; $('app').hidden = false;
+  setSide(0); setType(0);
+  render();
+  addEventListener('pagehide', () => S && S.destroy());
+} catch (e) {
+  $('boot').textContent = 'The engine failed to load: ' + e.message + '. Serve this folder over http (python3 -m http.server -d wasm 8080) and build the module first (wasm/build.sh).';
+}
+</script>
+</body>
+</html>

@@ -153,3 +153,12 @@ target_link_libraries(apex_kill9_client PRIVATE apex_core)
 
 add_executable(apex_strategy_sim apps/strategy_sim/main.cpp)
 target_link_libraries(apex_strategy_sim PRIVATE apex_core)
+
+# WebAssembly interface (Phase 10): native build for tests and the native side of the comparison
+add_library(apex_wasm_api STATIC wasm/apex_wasm.cpp)
+target_link_libraries(apex_wasm_api PUBLIC apex_core)
+add_executable(apex_wasm_api_test wasm/test_api.cpp)
+target_link_libraries(apex_wasm_api_test PRIVATE apex_wasm_api)
+add_executable(apex_wasm_scenario wasm/scenario_native.cpp)
+target_link_libraries(apex_wasm_scenario PRIVATE apex_wasm_api)
+add_test(NAME WasmApi COMMAND apex_wasm_api_test)
