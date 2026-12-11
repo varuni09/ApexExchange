@@ -42,9 +42,10 @@ jobs:
           em++ --version | head -1
           wasm/build.sh
 
-      - name: Node checks and native-vs-WebAssembly comparison (a mismatch stops the deploy)
+      - name: Node checks, stress test and native-vs-WebAssembly comparison (a mismatch stops the deploy)
         run: |
           node wasm/verify.mjs
+          node wasm/stress.mjs
           wasm/compare.sh
 
       - name: Assemble the static site

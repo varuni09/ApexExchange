@@ -4,10 +4,10 @@
 #include <cstring>
 #include <string>
 extern "C" {
-void* apex_create(); void apex_destroy(void*);
-const char* apex_reset(void*); const char* apex_submit(void*, int, int, double, double);
-const char* apex_cancel(void*, double); const char* apex_snapshot(void*); const char* apex_trades(void*, double);
-const char* apex_seed_market(void*, double, double); const char* apex_run_scenario(double, double); const char* apex_info();
+int apex_create(); void apex_destroy(int); int apex_session_count();
+const char* apex_reset(int); const char* apex_submit(int, double, double, double, double);
+const char* apex_cancel(int, double); const char* apex_snapshot(int); const char* apex_trades(int, double);
+const char* apex_seed_market(int, double, double); const char* apex_run_scenario(double, double); const char* apex_info();
 }
 static int g_fail = 0, g_checks = 0;
 #define CHECK(c) do { ++g_checks; if (!(c)) { ++g_fail; std::printf("FAIL line %d: %s\n", __LINE__, #c); } } while (0)
@@ -17,7 +17,7 @@ static long long num(const std::string& s, const char* key) {
     return p == std::string::npos ? -1 : std::atoll(s.c_str() + p + k.size());
 }
 int main() {
-    void* h = apex_create(); CHECK(h);
+    int h = apex_create(); CHECK(h > 0);
     std::string r;
     // FIFO at one price, execution at the resting price, partial fill.
     apex_submit(h, 0, 0, 1000000, 10);                       // #1 buy 10 @ 100.00
@@ -61,7 +61,7 @@ int main() {
     CHECK(has(apex_cancel(h, 0), "error") && has(apex_cancel(h, 1.5), "error") && has(apex_cancel(h, 1e300), "error"));
     CHECK(has(apex_trades(h, -1), "error"));
     CHECK(has(apex_seed_market(h, 1, 0), "error") && has(apex_seed_market(h, 1, 5001), "error"));
-    CHECK(has(apex_submit(nullptr, 0, 0, 1000000, 10), "error"));
+    CHECK(has(apex_submit(0, 0, 0, 1000000, 10), "error"));
     CHECK(num(apex_snapshot(h), "order_count") == before);
     // Resting-order cap: the 5001st limit order is refused, market orders still work.
     apex_reset(h);
@@ -82,8 +82,48 @@ int main() {
     CHECK(s1 == s2 && s1 != s3 && has(s1, "\"invariants_ok\":true"));
     CHECK(has(apex_run_scenario(1, 0), "error") && has(apex_run_scenario(-1, 10), "error"));
     // Many sessions created and destroyed (checked for leaks under ASan).
-    for (int i = 0; i < 300; ++i) { void* t = apex_create(); apex_seed_market(t, (double)i, 200); apex_destroy(t); }
-    apex_destroy(nullptr);
+    for (int i = 0; i < 300; ++i) { int t = apex_create(); apex_seed_market(t, (double)i, 200); apex_destroy(t); }
+    apex_destroy(0);
+    // The boundary must not truncate: fractional, NaN and infinite side/type values are errors, not 0.
+    CHECK(has(apex_submit(h, 0.5, 0, 1000000, 1), "side must be"));
+    CHECK(has(apex_submit(h, std::strtod("nan", nullptr), 0, 1000000, 1), "side must be"));
+    CHECK(has(apex_submit(h, 0, 0.5, 1000000, 1), "type must be"));
+    CHECK(has(apex_submit(h, 0, std::strtod("inf", nullptr), 1000000, 1), "type must be"));
+    CHECK(has(apex_submit(h, 1.0, 0, 1000000, 1), "\"id\""));  // an exact integer given as a double is fine
+    // Handle safety: stale, forged and out-of-range handles return an error document and never touch memory.
+    {
+        const int before = apex_session_count();
+        const int t = apex_create(), t2 = apex_create();
+        CHECK(t > 0 && t2 > 0 && t != t2 && apex_session_count() == before + 2);
+        apex_destroy(t);
+        apex_destroy(t);  // double destroy is harmless
+        CHECK(apex_session_count() == before + 1);
+        const int bad[] = {t, 0, -1, 123456, 2147483647, -2147483647 - 1};
+        for (int hh : bad) {
+            CHECK(has(apex_submit(hh, 0, 0, 1000000, 1), "invalid session handle"));
+            CHECK(has(apex_cancel(hh, 1), "invalid session handle"));
+            CHECK(has(apex_snapshot(hh), "invalid session handle"));
+            CHECK(has(apex_trades(hh, 0), "invalid session handle"));
+            CHECK(has(apex_reset(hh), "invalid session handle"));
+            CHECK(has(apex_seed_market(hh, 1, 10), "invalid session handle"));
+        }
+        const int t3 = apex_create();
+        CHECK(t3 > t2 && t3 != t);  // handles are never reused
+        apex_destroy(t2); apex_destroy(t3);
+        CHECK(apex_session_count() == before);
+        // The session limit is enforced and recovers after destroying.
+        int made[80], n = 0;
+        for (int i = 0; i < 80; ++i) { int x = apex_create(); if (x) made[n++] = x; }
+        CHECK(n == 64 - before);
+        CHECK(apex_create() == 0);
+        apex_destroy(made[0]);
+        const int again = apex_create();
+        CHECK(again > 0);
+        apex_destroy(again);
+        for (int i = 1; i < n; ++i) apex_destroy(made[i]);
+        CHECK(apex_session_count() == before);
+        CHECK(has(apex_info(), "\"abi\":2") && has(apex_info(), "\"max_sessions\":64"));
+    }
     // Sample JSON for the Node validator.
     apex_reset(h); apex_seed_market(h, 5, 400);
     std::printf("JSON %s\n", apex_snapshot(h));   // one call at a time: each result is overwritten by the next call

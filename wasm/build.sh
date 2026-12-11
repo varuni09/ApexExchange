@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 command -v em++ > /dev/null || { echo "em++ not found: activate emsdk first (source ~/emsdk/emsdk_env.sh)"; exit 1; }
 mkdir -p wasm/dist
-EXPORTS=_apex_create,_apex_destroy,_apex_reset,_apex_submit,_apex_cancel,_apex_snapshot,_apex_trades,_apex_seed_market,_apex_run_scenario,_apex_info,_malloc,_free
+EXPORTS=_apex_create,_apex_destroy,_apex_session_count,_apex_reset,_apex_submit,_apex_cancel,_apex_snapshot,_apex_trades,_apex_seed_market,_apex_run_scenario,_apex_info,_malloc,_free
 em++ -std=c++20 -O2 -Iinclude \
   wasm/apex_wasm.cpp src/core/order.cpp src/orderbook/order_book.cpp \
   -o wasm/dist/apex_engine.mjs \

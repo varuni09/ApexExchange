@@ -5,6 +5,7 @@ export async function createEngine(factory) {
   const api = {
     create: w('apex_create', 'number', []),
     destroy: w('apex_destroy', null, ['number']),
+    count: w('apex_session_count', 'number', []),
     reset: w('apex_reset', 'string', ['number']),
     submit: w('apex_submit', 'string', ['number', 'number', 'number', 'number', 'number']),
     cancel: w('apex_cancel', 'string', ['number', 'number']),
@@ -33,6 +34,7 @@ export async function createEngine(factory) {
     newSession: () => new Session(),
     runScenarioRaw: (seed, ops) => api.scenario(seed, ops),
     info: () => JSON.parse(api.info()),
+    sessionCount: () => api.count(),
     memoryBytes: () => M.HEAPU8.length,
   };
 }

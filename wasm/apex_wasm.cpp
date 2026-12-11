@@ -183,21 +183,42 @@ std::string hex16(std::uint64_t v) {
     return buf;
 }
 
+// Sessions are owned by a registry and addressed by small integer handles. Handles are never reused, so a stale or
+// forged handle can only miss: it returns an error document and never touches freed memory.
+constexpr std::size_t kMaxSessions = 64;
+std::map<int, std::unique_ptr<Session>>& registry() {
+    static std::map<int, std::unique_ptr<Session>> r;
+    return r;
+}
+int g_next_handle = 1;
+Session* lookup(int h) {
+    auto& r = registry();
+    const auto it = r.find(h);
+    return it == r.end() ? nullptr : it->second.get();
+}
+constexpr const char* kBadHandle = "{\"error\":\"invalid session handle\"}";
+
 }  // namespace
 
-APEX_EXPORT void* apex_create() {
+APEX_EXPORT int apex_create() {
+    auto& r = registry();
+    if (r.size() >= kMaxSessions || g_next_handle == 0x7fffffff) return 0;
     try {
-        return new Session();
+        const int h = g_next_handle++;
+        r.emplace(h, std::make_unique<Session>());
+        return h;
     } catch (...) {
-        return nullptr;
+        return 0;
     }
 }
 
-APEX_EXPORT void apex_destroy(void* h) { delete static_cast<Session*>(h); }
+APEX_EXPORT void apex_destroy(int h) { registry().erase(h); }  // unknown or already destroyed handles are ignored
 
-APEX_EXPORT const char* apex_reset(void* h) {
-    auto* s = static_cast<Session*>(h);
-    if (!s) return "{\"error\":\"null session\"}";
+APEX_EXPORT int apex_session_count() { return static_cast<int>(registry().size()); }
+
+APEX_EXPORT const char* apex_reset(int h) {
+    Session* s = lookup(h);
+    if (!s) return kBadHandle;
     try {
         s->reset();
         s->out = "{\"ok\":true}";
@@ -207,12 +228,16 @@ APEX_EXPORT const char* apex_reset(void* h) {
     return s->out.c_str();
 }
 
-APEX_EXPORT const char* apex_submit(void* h, int side, int type, double price, double qty) {
-    auto* s = static_cast<Session*>(h);
-    if (!s) return "{\"error\":\"null session\"}";
+// side and type are doubles on purpose: an int parameter would let the WebAssembly boundary silently truncate 0.5 or NaN to 0.
+APEX_EXPORT const char* apex_submit(int h, double side_in, double type_in, double price, double qty) {
+    Session* s = lookup(h);
+    if (!s) return kBadHandle;
     try {
         apex::SubmitSummary sum;
         std::uint64_t id = 0;
+        if (!valid_int(side_in, 0, 1)) return error_json(s, "side must be 0 (buy) or 1 (sell)");
+        if (!valid_int(type_in, 0, 1)) return error_json(s, "type must be 0 (limit) or 1 (market)");
+        const int side = static_cast<int>(side_in), type = static_cast<int>(type_in);
         if (const char* err = do_submit(*s, side, type, price, qty, sum, id)) return error_json(s, err);
         std::string& o = s->out;
         o = "{\"id\":"; put(o, id);
@@ -233,9 +258,9 @@ APEX_EXPORT const char* apex_submit(void* h, int side, int type, double price, d
     return s->out.c_str();
 }
 
-APEX_EXPORT const char* apex_cancel(void* h, double id) {
-    auto* s = static_cast<Session*>(h);
-    if (!s) return "{\"error\":\"null session\"}";
+APEX_EXPORT const char* apex_cancel(int h, double id) {
+    Session* s = lookup(h);
+    if (!s) return kBadHandle;
     if (!valid_int(id, 1, kMaxExactInt)) return error_json(s, "order id must be a whole number >= 1");
     try {
         const bool ok = s->book->cancel(static_cast<std::uint64_t>(id));
@@ -247,9 +272,9 @@ APEX_EXPORT const char* apex_cancel(void* h, double id) {
     return s->out.c_str();
 }
 
-APEX_EXPORT const char* apex_snapshot(void* h) {
-    auto* s = static_cast<Session*>(h);
-    if (!s) return "{\"error\":\"null session\"}";
+APEX_EXPORT const char* apex_snapshot(int h) {
+    Session* s = lookup(h);
+    if (!s) return kBadHandle;
     try {
         const auto orders = s->book->snapshot();  // resting orders, best price first, FIFO within a price
         struct Lvl { std::uint64_t qty = 0; std::uint32_t count = 0; };
@@ -302,9 +327,9 @@ APEX_EXPORT const char* apex_snapshot(void* h) {
 }
 
 // Trades with sequence number > after_seq (at most the last 10000 are kept).
-APEX_EXPORT const char* apex_trades(void* h, double after_seq) {
-    auto* s = static_cast<Session*>(h);
-    if (!s) return "{\"error\":\"null session\"}";
+APEX_EXPORT const char* apex_trades(int h, double after_seq) {
+    Session* s = lookup(h);
+    if (!s) return kBadHandle;
     if (!valid_int(after_seq, 0, kMaxExactInt)) return error_json(s, "after_seq must be a whole number >= 0");
     try {
         std::string& o = s->out;
@@ -325,9 +350,9 @@ APEX_EXPORT const char* apex_trades(void* h, double after_seq) {
 }
 
 // Adds deterministic synthetic order flow to this session (for the interactive terminal).
-APEX_EXPORT const char* apex_seed_market(void* h, double seed, double ops) {
-    auto* s = static_cast<Session*>(h);
-    if (!s) return "{\"error\":\"null session\"}";
+APEX_EXPORT const char* apex_seed_market(int h, double seed, double ops) {
+    Session* s = lookup(h);
+    if (!s) return kBadHandle;
     if (!valid_int(seed, 0, kMaxExactInt)) return error_json(s, "seed must be a whole number >= 0");
     if (!valid_int(ops, 1, 5000)) return error_json(s, "ops must be a whole number from 1 to 5000");
     try {
@@ -372,6 +397,6 @@ APEX_EXPORT const char* apex_run_scenario(double seed, double ops) {
 }
 
 APEX_EXPORT const char* apex_info() {
-    return "{\"abi\":1,\"limits\":{\"max_resting_orders\":5000,\"max_quantity\":1000000,\"min_price_ticks\":1,"
+    return "{\"abi\":2,\"limits\":{\"max_sessions\":64,\"max_resting_orders\":5000,\"max_quantity\":1000000,\"min_price_ticks\":1,"
            "\"max_price_ticks\":1000000000,\"max_trade_history\":10000,\"ticks_per_dollar\":10000}}";
 }
