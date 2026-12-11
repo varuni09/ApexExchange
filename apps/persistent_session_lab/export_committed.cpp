@@ -1,5 +1,6 @@
 #include "business_reply.hpp"
 #include "journal.hpp"
+#include "mold_feed.hpp"
 #include <iostream>
 #include <locale>
 #include <map>
@@ -28,11 +29,13 @@ struct Reader {
 char side(const Order& o){return o.side==Side::Buy?'B':'S';}
 std::string order_fields(const Order& o){return std::to_string(o.id)+" "+side(o)+" "+std::to_string(o.price)+" "+std::to_string(o.quantity);}
 U fingerprint(std::vector<Order> orders){std::stable_sort(orders.begin(),orders.end(),[](const Order& a,const Order& b){if(a.side!=b.side)return a.side==Side::Buy;return a.side==Side::Buy?a.price>b.price:a.price<b.price;});U h=14695981039346656037ULL;for(const auto& o:orders)for(unsigned char c:order_fields(o)+"\n"){h^=c;h*=1099511628211ULL;}return h;}
-void export_log(const std::string& path){
+void export_log(const std::string& path,bool mold){
+    persistent_lab::MoldFeed feed;
     Reader r(path);OrderBook book{256};Gateway<> gateway{book,std::vector<Limits>(8),256};std::array<U,8> next{};next.fill(1);
-    std::cout<<"APEX-EVENTS 1\n";
+    if(!mold)std::cout<<"APEX-EVENTS 1\n";
     for(U seq=1;seq<=r.count;++seq){
         auto in=r.record(1,seq),out=r.record(2,seq);auto owner=be(in,0,4);require(owner>=1&&owner<=8,"owner");V request(in.begin()+4,in.end());auto before=book.snapshot();auto reply=persistent_lab::business_reply(gateway,static_cast<N>(owner),request,next[owner-1]++);require(reply==out,"exact reply mismatch");require(gateway.check(),"gateway invariants");auto after=book.snapshot();
+        if(mold){for(auto& packet:feed.build(seq,before,after,gateway.trades())){V len;persistent_lab::wire_put(len,packet.size(),2);std::cout.write(reinterpret_cast<const char*>(len.data()),static_cast<std::streamsize>(len.size()));std::cout.write(reinterpret_cast<const char*>(packet.data()),static_cast<std::streamsize>(packet.size()));}continue;}
         std::cout<<"R "<<seq<<' '<<owner<<' '<<hex(reply)<<'\n';
         unsigned index=0;for(const auto& t:gateway.trades()){
             ++index;std::cout<<"T "<<seq<<' '<<index<<' '<<t.buy_order_id<<' '<<t.sell_order_id<<' '<<t.price<<' '<<t.quantity<<'\n';
@@ -43,7 +46,7 @@ void export_log(const std::string& path){
         for(const auto& o:after)if(!old.contains(o.id))std::cout<<"M "<<seq<<" A "<<order_fields(o)<<'\n';
         std::cout<<"B "<<seq<<' '<<after.size()<<' '<<fingerprint(after)<<'\n';
     }
-    require(r.pos==r.end,"watermark not at exact pair boundary");std::cout<<"END "<<r.count<<'\n';require(bool(std::cout),"output failed");
+    require(r.pos==r.end,"watermark not at exact pair boundary");if(!mold)std::cout<<"END "<<r.count<<'\n';require(bool(std::cout),"output failed");
 }
 }
-int main(int argc,char** argv){try{std::cout.imbue(std::locale::classic());if(argc!=2)throw std::invalid_argument("usage: apex_export_committed JOURNAL");export_log(argv[1]);return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}
+int main(int argc,char** argv){try{std::cout.imbue(std::locale::classic());if(argc!=2&&(argc!=3||std::string(argv[2])!="--mold"))throw std::invalid_argument("usage: apex_export_committed JOURNAL [--mold]");export_log(argv[1],argc==3);return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

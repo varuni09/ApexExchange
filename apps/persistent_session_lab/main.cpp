@@ -20,6 +20,7 @@
 #include <cstdlib>
 #ifdef APEX_SOUP
 #include "soup.hpp"
+#include "mold_feed.hpp"
 #include <chrono>
 #include <deque>
 #endif
@@ -86,6 +87,9 @@ class Server {
     persistent_lab::Journal journal_;
 #endif
     U crash_at_;
+#ifdef APEX_SOUP
+    persistent_lab::MoldFeed feed_;persistent_lab::MoldSocket feed_socket_;std::vector<V> feed_packets_;U feed_command_=0;
+#endif
 #ifdef APEX_REPLICA
     enum class Role {Primary,Standby,Promoted};
     Role role_=Role::Standby;ReplicaLink replica_;int replica_client_=-1;
@@ -209,6 +213,9 @@ class Server {
 #endif
         }
 #endif
+#ifdef APEX_SOUP
+        if(feed_socket_.enabled())feed_socket_.publish(feed_packets_);
+#endif
         if(crash_at_&&journal_.count()==crash_at_)::kill(::getpid(),SIGKILL);
 #ifdef APEX_SNAPSHOT
         if(snapshot_every_&&journal_.count()%snapshot_every_==0)checkpoint();
@@ -220,7 +227,13 @@ class Server {
     }
     V apply(N owner,const V& b){
         auto& s=sessions_.at(owner-1);
+#ifdef APEX_SOUP
+        std::vector<Order> before;if(feed_socket_.enabled())before=book_.snapshot();
+#endif
         s.last_reply=persistent_lab::business_reply(gateway_,owner,b,s.next);
+#ifdef APEX_SOUP
+        if(feed_socket_.enabled())feed_packets_=feed_.build(++feed_command_,before,book_.snapshot(),gateway_.trades());
+#endif
         s.last_request=b;++s.next;
 #ifdef APEX_SOUP
         s.history.push_back(s.last_reply);if(s.history.size()>64)s.history.pop_front();
@@ -253,6 +266,9 @@ public:
         if(const char* value=std::getenv("APEX_SNAPSHOT_EVERY"))snapshot_every_=std::stoull(value);
         if(!std::getenv("APEX_FULL_REPLAY")){auto n=journal_.restore_snapshot([this](U seq,const V& b){restore_state(seq,b);});std::cerr<<"SNAPSHOT restored="<<n<<'\n';}
 #endif
+#ifdef APEX_SOUP
+        if(const char* port=std::getenv("APEX_MOLD_PORT")){std::size_t n=0;auto value=std::stoul(port,&n);if(n!=std::string(port).size()||!value||value>65535)throw std::runtime_error("invalid Mold UDP port");feed_socket_.configure(static_cast<unsigned>(value));}
+#endif
         journal_.recover([this](N owner,const V& b){return apply(owner,b);});
         if(!gateway_.check())throw std::runtime_error("recovered invariants failed");
 #ifdef APEX_REPLICA
@@ -283,6 +299,9 @@ public:
             fence_.heartbeat();
 #endif
 #endif
+#ifdef APEX_SOUP
+            if(feed_socket_.enabled()&&role_!=Role::Standby)feed_socket_.service(feed_);
+#endif
             std::vector<pollfd> fds{{listener_,POLLIN,0}};for(auto& c:clients_)fds.push_back({c.fd,static_cast<short>(POLLIN|(c.sent<c.out.size()?POLLOUT:0)),0});const int n=::poll(fds.data(),fds.size(),100);if(n<0){if(errno==EINTR)continue;throw std::runtime_error("poll");}
             for(std::size_t i=clients_.size();i>0;--i){auto ev=fds[i].revents;auto& c=clients_[i-1];if((ev&(POLLERR|POLLNVAL))||((ev&(POLLIN|POLLHUP))&&!readable(c))||((ev&POLLOUT)&&!writable(c))){close_client(i-1);continue;}
 #ifdef APEX_SOUP
@@ -294,6 +313,9 @@ public:
         }if(!gateway_.check())throw std::logic_error("final invariants");
 #ifdef APEX_SNAPSHOT
         checkpoint();
+#endif
+#ifdef APEX_SOUP
+        if(feed_socket_.enabled())std::cerr<<"MOLD send failures="<<feed_socket_.failures()<<'\n';
 #endif
         std::cout<<"FINAL invariants=ok\n";
     }

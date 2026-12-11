@@ -20,6 +20,7 @@ class Authority:
     def launch(self,node,role,port=None):
         env={k:v for k,v in os.environ.items() if not k.startswith('APEX_')}
         env.update(APEX_FENCE_PARENT=str(os.getpid()),APEX_FENCE_ROOT=str(self.root),APEX_FENCE_NODE=str(node),APEX_REPLICA_ROLE=role)
+        if 'APEX_MOLD_PORT' in os.environ:env['APEX_MOLD_PORT']=os.environ['APEX_MOLD_PORT']
         if port is not None:env['APEX_REPLICA_PORT']=str(port)
         if role=='primary' and self.hook:env[self.hook[0]]=str(self.hook[1])
         p=subprocess.Popen([self.binary,'0',str(self.root/role)],env=env,stdout=subprocess.PIPE,bufsize=0)
