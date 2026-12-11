@@ -97,9 +97,52 @@ void execution_policies(){
     need(h(1,cancel(15)).code==Code::Cancelled,"normal cancel after rejected replacement");
     std::cout<<"directed FOK, post-only, self-trade prevention, both sides and replacement atomicity passed\n";
 }
+void exposure_controls(){
+    OrderBook b(64);Limits limited;limited.max_long_qty=5;limited.max_short_qty=4;limited.max_buy_open_notional=5000;limited.max_sell_open_notional=3500;
+    Limits broad;Gateway g(b,{limited,broad,broad},64);
+    auto h=[&](N a,const V& v,Policy p=Policy{}){auto r=g.handle(a,v,p);need(g.check(),"exposure ledger");return r;};
+    need(h(1,enter(1,true,5,1000)).resting==5,"long reserve");
+    auto before=b.snapshot();need(h(1,enter(2,true,1,900)).code==Code::Position&&b.snapshot()==before,"long limit");
+    need(h(1,enter(3,false,4,1100)).code==Code::DirectionalNotional,"sell direction cap");
+    need(h(1,enter(4,false,3,1100)).resting==3,"opposite open reserve");
+    need(h(1,enter(5,true,1,900)).code==Code::Position,"cannot net pending sides");
+    need(h(2,enter(1,false,2,900,true)).filled==2,"maker fill");
+    need(g.account(1).position==2&&g.account(1).bought_notional==2000&&g.account(1).buy_qty==3,"maker accounting at execution price");
+    need(h(1,cancel(1,4)).resting==2&&g.account(1).buy_qty==2,"partial release");
+    before=b.snapshot();need(h(1,replace(1,6,6,1000)).code==Code::Position&&b.snapshot()==before,"replace position atomicity");
+    need(h(1,replace(1,7,5,1000)).resting==3,"replace credits open quantity");
+    need(h(3,enter(1,false,4,1050)).resting==4,"external ask");
+    need(h(1,cancel(7)).cancelled==3,"full release");
+    need(h(1,enter(8,true,3,1090,true)).filled==3&&g.account(1).position==5&&g.account(1).bought_notional==5150,"taker price improvement");
+    need(h(1,enter(9,true,1,1000,true)).code==Code::Position,"position includes IOC");
+    need(h(2,enter(2,true,4,1100,true)).filled==4&&g.account(1).position==2&&g.account(1).sold_notional==3300,"sell fill accounting");
+    need(h(1,enter(10,false,3,1100)).resting==3,"kill setup sell");
+    need(h(1,enter(11,true,2,900)).resting==2,"kill setup buy");
+    need(h(2,enter(3,true,1,800)).resting==1,"other owner survives");
+    need(g.kill_switch(1)==2&&g.check()&&g.account(1).disabled&&g.account(1).reserved==0&&g.account(1).position==2,"kill switch releases commitments");
+    need(g.kill_switch(1)==0&&g.check(),"kill repeat");
+    need(h(1,enter(12,true,1,900)).code==Code::Disabled,"kill blocks entry");
+    need(g.account(2).open==1,"kill isolation");
+    g.disable(1,false);need(h(1,enter(13,true,1,900)).resting==1,"trusted reenable");
+    // Gross turnover charges both sides at actual price; reserve sell at global maximum execution price.
+    OrderBook c(16);Limits t;t.max_execution_notional=max_price+2000;Gateway q(c,{t,broad},16);
+    need(q.handle(1,enter(1,false,1,1000)).resting==1&&q.account(1).turnover_reserved==max_price,"conservative sell reserve");
+    need(q.handle(1,enter(2,false,1,1100)).code==Code::Turnover,"turnover bound");
+    need(q.handle(1,enter(3,true,1,1000)).filled==1&&q.account(1).position==0&&q.account(1).bought_notional==1000&&q.account(1).sold_notional==1000&&q.account(1).turnover_reserved==0&&q.check(),"self trade gross accounting");
+    need(q.handle(1,enter(4,false,1,1000)).resting==1,"exact turnover budget");
+    need(q.handle(1,enter(5,true,1,900)).code==Code::Turnover,"budget fully reserved");
+    need(q.handle(1,cancel(4)).cancelled==1&&q.check(),"turnover release");
+    // Worst-case short bound, even with pending opposite liquidity.
+    OrderBook d(16);Limits short_l;short_l.max_short_qty=2;Gateway short_g(d,{short_l,broad},16);
+    need(short_g.handle(1,enter(1,false,2,1000)).resting==2,"short reserve");
+    need(short_g.handle(1,enter(2,false,1,1100)).code==Code::Position,"short bound");
+    need(short_g.handle(2,enter(1,true,2,1000,true)).filled==2&&short_g.account(1).position==-2&&short_g.check(),"short execution");
+    need(short_g.handle(1,enter(3,false,1,1000)).code==Code::Position,"filled short bound");
+    std::cout<<"directed position, directional notional, gross turnover, actual execution price and kill switch tests passed\n";
+}
 void randomized(U seed,N n){
-    OrderBook a(4096);FreeListTouchedOrderBook b(4096);Limits l;l.max_qty=20;l.min_price=900;l.max_price_ticks=1100;l.max_order_notional=20000;l.max_open_notional=100000;l.max_open_orders=32;
-    Gateway g(a,std::vector<Limits>(8,l),4096);Gateway replay(b,std::vector<Limits>(8,l),4096);std::mt19937_64 rng(seed);std::array<N,8> seq{};U accepted=0,rejected=0,trades=0,replace_count=0,partial_count=0,fok_count=0,post_count=0,stp_count=0,policy_rejections=0;
+    OrderBook a(4096);FreeListTouchedOrderBook b(4096);Limits l;l.max_qty=20;l.min_price=900;l.max_price_ticks=1100;l.max_order_notional=20000;l.max_open_notional=100000;l.max_open_orders=32;l.max_long_qty=40;l.max_short_qty=40;l.max_buy_open_notional=40000;l.max_sell_open_notional=40000;
+    Gateway g(a,std::vector<Limits>(8,l),4096);Gateway replay(b,std::vector<Limits>(8,l),4096);std::mt19937_64 rng(seed);std::array<N,8> seq{};U accepted=0,rejected=0,trades=0,replace_count=0,partial_count=0,fok_count=0,post_count=0,stp_count=0,policy_rejections=0,exposure_rejections=0;std::array<std::int64_t,8> positions{};std::array<U,8> bought{},sold{};
     for(N i=0;i<n;++i){N owner=static_cast<N>(rng()%8)+1;auto& ref=seq[owner-1];auto kind=rng()%100;V v;
         if(kind<40&&ref){N target=1+static_cast<N>(rng()%ref);std::vector<N> live;for(const auto& o:a.snapshot())if((o.id>>32)==owner)live.push_back(static_cast<N>(o.id));if(!live.empty()&&rng()%4!=0)target=live[rng()%live.size()];
             if(kind<20){const N intended=kind<8?0:1+static_cast<N>(rng()%30);v=cancel(target,intended);if(intended)++partial_count;}
@@ -116,12 +159,15 @@ void randomized(U seed,N n){
         const auto before=a.snapshot();const auto reserved=g.account(owner).reserved;const auto open=g.account(owner).open;
         auto x=g.handle(owner,v,policy),y=replay.handle(owner,v,policy);
         if(x.code==Code::WouldCross||x.code==Code::InsufficientLiquidity||x.code==Code::SelfTrade){++policy_rejections;need(a.snapshot()==before&&g.trades().empty()&&g.account(owner).reserved==reserved&&g.account(owner).open==open,"random policy rejection mutation");}
+        if(x.code==Code::Position||x.code==Code::DirectionalNotional||x.code==Code::Turnover){++exposure_rejections;need(a.snapshot()==before&&g.trades().empty()&&g.account(owner).reserved==reserved&&g.account(owner).open==open,"exposure rejection mutation");}
+        for(const auto& t:g.trades()){const auto buyer=(t.buy_order_id>>32)-1,seller=(t.sell_order_id>>32)-1;positions.at(buyer)+=t.quantity;positions.at(seller)-=t.quantity;bought.at(buyer)+=static_cast<U>(t.price)*t.quantity;sold.at(seller)+=static_cast<U>(t.price)*t.quantity;}
+        for(N j=1;j<=8;++j){const auto& acct=g.account(j);const auto& other=replay.account(j);need(acct.position==positions[j-1]&&acct.bought_notional==bought[j-1]&&acct.sold_notional==sold[j-1],"independent execution ledger");need(acct.position==other.position&&acct.bought_notional==other.bought_notional&&acct.sold_notional==other.sold_notional&&acct.buy_qty==other.buy_qty&&acct.sell_qty==other.sell_qty&&acct.buy_reserved==other.buy_reserved&&acct.sell_reserved==other.sell_reserved&&acct.turnover_reserved==other.turnover_reserved,"exposure replay");}
         if(x.code==Code::Accepted&&policy.mode==ExecutionMode::FillOrKill)need(x.resting==0&&x.cancelled==0&&x.filled>0&&(request.type!='O'||x.filled==request.qty),"random FOK");
         if(x.code==Code::Accepted&&policy.mode==ExecutionMode::PostOnly)need(g.trades().empty()&&x.filled==0&&x.resting>0,"random post-only");
         if(policy.prevent_self_trade)for(const auto& t:g.trades())need((t.buy_order_id>>32)!=(t.sell_order_id>>32),"random self-trade");
         need(x==y&&g.trades()==replay.trades(),"determinism");trades+=g.trades().size();if(x.code==Code::Accepted||x.code==Code::Cancelled)++accepted;else ++rejected;
         if(i%128==0||i+1==n){need(g.check()&&replay.check()&&a.snapshot()==b.snapshot(),"random ledger or replay");for(N j=1;j<=8;++j)need(g.account(j).high==replay.account(j).high&&g.account(j).reserved==replay.account(j).reserved&&g.account(j).open==replay.account(j).open,"account replay");}
     }
-    std::cout<<"seed="<<seed<<" commands="<<n<<" accepted_or_cancelled="<<accepted<<" other_outcomes="<<rejected<<" trades="<<trades<<" replace_attempts="<<replace_count<<" partial_cancel_attempts="<<partial_count<<" fok_attempts="<<fok_count<<" post_attempts="<<post_count<<" stp_attempts="<<stp_count<<" policy_rejections="<<policy_rejections<<" replay=identical\n";
+    std::cout<<"seed="<<seed<<" commands="<<n<<" accepted_or_cancelled="<<accepted<<" other_outcomes="<<rejected<<" trades="<<trades<<" replace_attempts="<<replace_count<<" partial_cancel_attempts="<<partial_count<<" fok_attempts="<<fok_count<<" post_attempts="<<post_count<<" stp_attempts="<<stp_count<<" policy_rejections="<<policy_rejections<<" exposure_rejections="<<exposure_rejections<<" replay=identical\n";
 }
-int main(int argc,char** argv){try{directed();replacements();execution_policies();N n=100000;if(argc==2)n=static_cast<N>(std::stoul(argv[1]));need(n>0&&n<=1000000,"operations range");for(U seed:{42ULL,123ULL,2027ULL})randomized(seed,n);return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}
+int main(int argc,char** argv){try{directed();replacements();execution_policies();exposure_controls();N n=100000;if(argc==2)n=static_cast<N>(std::stoul(argv[1]));need(n>0&&n<=1000000,"operations range");for(U seed:{42ULL,123ULL,2027ULL})randomized(seed,n);return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

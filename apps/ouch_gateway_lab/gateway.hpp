@@ -4,6 +4,7 @@
 #include <array>
 #include <cstdint>
 #include <map>
+#include <limits>
 #include <span>
 #include <stdexcept>
 #include <vector>
@@ -33,25 +34,45 @@ inline bool decode(Bytes b,Request& out){
     }else return false;
     out=r;return true;
 }
-enum class Code {Accepted,Cancelled,Malformed,UnknownAccount,Duplicate,UnknownOrder,Disabled,Quantity,Price,Notional,Outstanding,Capacity,NoChange,WouldCross,InsufficientLiquidity,SelfTrade,InvalidPolicy};
+enum class Code {Accepted,Cancelled,Malformed,UnknownAccount,Duplicate,UnknownOrder,Disabled,Quantity,Price,Notional,Outstanding,Capacity,NoChange,WouldCross,InsufficientLiquidity,SelfTrade,InvalidPolicy,Position,DirectionalNotional,Turnover};
 // Local gateway controls, NOT OUCH wire fields. Default preserves Phase 13B behaviour.
 enum class ExecutionMode { Normal, FillOrKill, PostOnly };
 struct Policy {ExecutionMode mode=ExecutionMode::Normal;bool prevent_self_trade=false;};
 struct Result {Code code;U id{};N filled{},resting{},cancelled{};bool operator==(const Result&)const=default;};
-struct Limits {N max_qty=100;U min_price=1,max_price_ticks=max_price,max_order_notional=10000000,max_open_notional=20000000;N max_open_orders=32;};
-struct Account {Limits limits{};N high{},open{};U reserved{};bool disabled{};bool operator==(const Account&)const=delete;};
+struct Limits {N max_qty=100;U min_price=1,max_price_ticks=max_price,max_order_notional=10000000,max_open_notional=20000000;N max_open_orders=32;
+    U max_long_qty=1000000000000ULL,max_short_qty=1000000000000ULL;
+    U max_buy_open_notional=std::numeric_limits<U>::max(),max_sell_open_notional=std::numeric_limits<U>::max();
+    U max_execution_notional=std::numeric_limits<U>::max(); // lifetime gross turnover, including worst-case open commitments
+};
+struct Account {Limits limits{};N high{},open{};U reserved{};bool disabled{};
+    std::int64_t position{};
+    U buy_qty{},sell_qty{},buy_reserved{},sell_reserved{},turnover_reserved{},bought_notional{},sold_notional{};
+    bool operator==(const Account&)const=delete;};
 struct Resting {N owner;U px;N qty;bool buy;N chain_filled{};};
 // Single writer. Account identity is supplied by a trusted in-process caller, not by an authenticated network session.
 template<class Book=apex::OrderBook> class Gateway {
     Book& book_; std::vector<Account> accounts_; std::map<U,Resting> active_; std::vector<Trade> trades_;std::size_t cap_;bool poisoned_=false;
     static U id_for(N a,N ref){return (U{a}<<32)|ref;}
-    void release(U id,N qty,bool execution=false){
+    static U turnover_cost(bool buy,U px,N qty){return (buy?px:max_price)*qty;}
+    void release(U id,N qty,U execution_price=0){
         auto it=active_.find(id);if(it==active_.end()||!qty||qty>it->second.qty)throw std::logic_error("risk ledger fill mismatch");
         auto& o=it->second;auto& a=accounts_.at(o.owner-1);a.reserved-=o.px*qty;o.qty-=qty;
-        if(execution)o.chain_filled+=qty;
+        (o.buy?a.buy_qty:a.sell_qty)-=qty;
+        (o.buy?a.buy_reserved:a.sell_reserved)-=o.px*qty;
+        a.turnover_reserved-=turnover_cost(o.buy,o.px,qty);
+        if(execution_price){
+            if(execution_price>max_price||(o.buy?execution_price>o.px:execution_price<o.px))throw std::logic_error("execution price outside limit");
+            o.chain_filled+=qty;
+            a.position+=o.buy?static_cast<std::int64_t>(qty):-static_cast<std::int64_t>(qty);
+            auto& gross=o.buy?a.bought_notional:a.sold_notional;
+            const U actual=execution_price*qty;
+            if(actual>a.limits.max_execution_notional-a.bought_notional-a.sold_notional-a.turnover_reserved)throw std::logic_error("turnover reservation mismatch");
+            gross+=actual;
+        }
         if(!o.qty){--a.open;active_.erase(it);}
     }
-    Code admit(const Account& a,N qty,U px,U credit=0,N count_credit=0)const{
+    Code admit(const Account& a,bool buy,N qty,U px,N old_qty=0,U old_px=0,N count_credit=0)const{
+        const U credit=old_px*old_qty;
         const auto& l=a.limits;
         if(a.disabled)return Code::Disabled;
         if(qty>l.max_qty)return Code::Quantity;
@@ -60,6 +81,14 @@ template<class Book=apex::OrderBook> class Gateway {
         if(cost>l.max_order_notional||cost>l.max_open_notional-(a.reserved-credit))return Code::Notional;
         if(a.open-count_credit>=l.max_open_orders)return Code::Outstanding;
         if(active_.size()-count_credit>=cap_)return Code::Capacity;
+        const U side_qty=(buy?a.buy_qty:a.sell_qty)-old_qty+qty;
+        const auto exposure=buy?a.position+static_cast<std::int64_t>(side_qty):static_cast<std::int64_t>(side_qty)-a.position;
+        if(exposure>static_cast<std::int64_t>(buy?l.max_long_qty:l.max_short_qty))return Code::Position;
+        const U side_reserved=(buy?a.buy_reserved:a.sell_reserved)-credit;
+        const U directional_limit=buy?l.max_buy_open_notional:l.max_sell_open_notional;
+        if(cost>directional_limit-side_reserved)return Code::DirectionalNotional;
+        const U turnover_remaining=l.max_execution_notional-a.bought_notional-a.sold_notional-(a.turnover_reserved-turnover_cost(buy,old_px,old_qty));
+        if(turnover_cost(buy,px,qty)>turnover_remaining)return Code::Turnover;
         return Code::Accepted;
     }
     // The book snapshot is best-price/FIFO ordered. Only one writer can mutate it.
@@ -83,11 +112,14 @@ template<class Book=apex::OrderBook> class Gateway {
         auto& a=accounts_[owner-1];
         if(!active_.emplace(id,Resting{owner,px,qty,buy,prior_fills}).second)throw std::logic_error("duplicate internal id");
         ++a.open;a.reserved+=px*qty;
+        (buy?a.buy_qty:a.sell_qty)+=qty;
+        (buy?a.buy_reserved:a.sell_reserved)+=px*qty;
+        a.turnover_reserved+=turnover_cost(buy,px,qty);
         const auto s=book_.submit(Order{id,buy?Side::Buy:Side::Sell,OrderType::Limit,static_cast<std::int64_t>(px),qty},trades_);
         if(s.status!=SubmitStatus::Accepted||U{s.filled}+s.resting!=qty||s.cancelled)throw std::logic_error("unexpected engine outcome");
         if(policy.mode==ExecutionMode::FillOrKill&&(s.filled!=qty||s.resting))throw std::logic_error("FOK preflight mismatch");
         if(policy.mode==ExecutionMode::PostOnly&&(s.filled||!trades_.empty()))throw std::logic_error("post-only preflight mismatch");
-        U sum=0;for(const auto& t:trades_){if(policy.prevent_self_trade&&(t.buy_order_id>>32)==(t.sell_order_id>>32))throw std::logic_error("self-trade preflight mismatch");if((t.buy_order_id==id)==(t.sell_order_id==id))throw std::logic_error("unexpected trade");release(t.buy_order_id,t.quantity,true);release(t.sell_order_id,t.quantity,true);sum+=t.quantity;}
+        U sum=0;for(const auto& t:trades_){if(policy.prevent_self_trade&&(t.buy_order_id>>32)==(t.sell_order_id>>32))throw std::logic_error("self-trade preflight mismatch");if((t.buy_order_id==id)==(t.sell_order_id==id))throw std::logic_error("unexpected trade");if(t.price<=0)throw std::logic_error("invalid execution price");release(t.buy_order_id,t.quantity,static_cast<U>(t.price));release(t.sell_order_id,t.quantity,static_cast<U>(t.price));sum+=t.quantity;}
         if(sum!=s.filled)throw std::logic_error("fill count mismatch");
         if(ioc&&s.resting){if(!book_.cancel(id))throw std::logic_error("IOC cancel mismatch");release(id,s.resting);return {Code::Accepted,id,s.filled,0,s.resting};}
         return {Code::Accepted,id,s.filled,s.resting,0};
@@ -111,7 +143,7 @@ template<class Book=apex::OrderBook> class Gateway {
             const auto old=it->second;
             if(r.qty<=old.chain_filled)return {Code::Quantity}; // explicit local reject policy
             const N qty=r.qty-old.chain_filled;
-            const auto code=admit(a,qty,r.px,old.px*old.qty,1);
+            const auto code=admit(a,old.buy,qty,r.px,old.qty,old.px,1);
             if(code!=Code::Accepted)return {code}; // old order and priority remain intact
             const auto check=preflight(owner,old.buy,qty,r.px,policy);
             if(check!=Code::Accepted)return {check};
@@ -119,20 +151,32 @@ template<class Book=apex::OrderBook> class Gateway {
             release(id,old.qty);
             return submit_checked(owner,id_for(owner,next_ref),old.buy,qty,r.px,r.ioc,old.chain_filled,policy);
         }
-        const auto code=admit(a,r.qty,r.px);
+        const auto code=admit(a,r.buy,r.qty,r.px);
         if(code!=Code::Accepted)return {code};
         const auto check=preflight(owner,r.buy,r.qty,r.px,policy);
         if(check!=Code::Accepted)return {check};
         return submit_checked(owner,id,r.buy,r.qty,r.px,r.ioc,0,policy);
     }
 public:
-    Gateway(Book& book,std::vector<Limits> limits,std::size_t cap):book_(book),cap_(cap){if(!cap||limits.empty()||limits.size()>10000)throw std::invalid_argument("capacity/accounts");for(auto l:limits){if(!l.max_qty||l.min_price>l.max_price_ticks||l.max_price_ticks>max_price||!l.max_open_orders)throw std::invalid_argument("limits");accounts_.push_back(Account{l});}trades_.reserve(cap);if(!book_.snapshot().empty())throw std::invalid_argument("requires empty book");}
+    Gateway(Book& book,std::vector<Limits> limits,std::size_t cap):book_(book),cap_(cap){if(!cap||limits.empty()||limits.size()>10000)throw std::invalid_argument("capacity/accounts");for(auto l:limits){if(!l.max_qty||l.min_price>l.max_price_ticks||l.max_price_ticks>max_price||!l.max_open_orders||l.max_long_qty>1000000000000ULL||l.max_short_qty>1000000000000ULL)throw std::invalid_argument("limits");accounts_.push_back(Account{l});}trades_.reserve(cap);if(!book_.snapshot().empty())throw std::invalid_argument("requires empty book");}
     Result handle(N owner,Bytes b,Policy policy={}){if(poisoned_)throw std::logic_error("gateway poisoned");trades_.clear();if(!owner||owner>accounts_.size())return {Code::UnknownAccount};Request r;if(!decode(b,r))return {Code::Malformed};if((policy.mode!=ExecutionMode::Normal&&policy.mode!=ExecutionMode::FillOrKill&&policy.mode!=ExecutionMode::PostOnly)||(r.type=='X'&&(policy.mode!=ExecutionMode::Normal||policy.prevent_self_trade))||(r.ioc&&policy.mode!=ExecutionMode::Normal))return {Code::InvalidPolicy};try{return execute(owner,r,policy);}catch(...){poisoned_=true;throw;}}
     void disable(N owner,bool disabled){if(poisoned_)throw std::logic_error("gateway poisoned");if(!owner)throw std::out_of_range("account");accounts_.at(owner-1).disabled=disabled;}
+    // Trusted control-plane call: disable entries and cancel all current orders in ID order.
+    // Not a wire message and not crash-atomic. Any unexpected engine failure poisons the gateway.
+    N kill_switch(N owner){
+        disable(owner,true); trades_.clear(); N removed=0;
+        try{for(auto it=active_.begin();it!=active_.end();){const auto id=it->first;const auto o=it->second;++it;if(o.owner!=owner)continue;
+            if(!book_.cancel(id))throw std::logic_error("kill switch cancel mismatch");
+            release(id,o.qty);++removed;
+        }}catch(...){poisoned_=true;throw;}return removed;
+    }
     const Account& account(N owner)const{if(!owner)throw std::out_of_range("account");return accounts_.at(owner-1);}
     const std::vector<Trade>& trades()const{return trades_;}
-    bool check()const{if(poisoned_||!book_.check_invariants())return false;std::vector<U> sums(accounts_.size());std::vector<N> counts(accounts_.size());auto snap=book_.snapshot();if(snap.size()!=active_.size())return false;
-        for(const auto& o:snap){auto it=active_.find(o.id);if(it==active_.end())return false;const auto& v=it->second;if(v.chain_filled>=1000000||U{v.chain_filled}+v.qty>=1000000||v.qty!=o.quantity||v.px!=static_cast<U>(o.price)||v.buy!=(o.side==Side::Buy))return false;sums[v.owner-1]+=v.px*v.qty;++counts[v.owner-1];}
-        for(std::size_t i=0;i<accounts_.size();++i){const auto& a=accounts_[i];if(sums[i]!=a.reserved||counts[i]!=a.open||a.reserved>a.limits.max_open_notional||a.open>a.limits.max_open_orders)return false;}return true;}
+    bool check()const{if(poisoned_||!book_.check_invariants())return false;std::vector<U> sums(accounts_.size()),bq(sums),sq(sums),br(sums),sr(sums),tr(sums);std::vector<N> counts(accounts_.size());auto snap=book_.snapshot();if(snap.size()!=active_.size())return false;
+        for(const auto& o:snap){auto it=active_.find(o.id);if(it==active_.end())return false;const auto& v=it->second;if(v.chain_filled>=1000000||U{v.chain_filled}+v.qty>=1000000||v.qty!=o.quantity||v.px!=static_cast<U>(o.price)||v.buy!=(o.side==Side::Buy))return false;const auto j=v.owner-1; sums[j]+=v.px*v.qty;++counts[j];
+            (v.buy?bq[j]:sq[j])+=v.qty;(v.buy?br[j]:sr[j])+=v.px*v.qty;tr[j]+=turnover_cost(v.buy,v.px,v.qty);}
+        for(std::size_t i=0;i<accounts_.size();++i){const auto& a=accounts_[i];if(sums[i]!=a.reserved||counts[i]!=a.open||a.reserved>a.limits.max_open_notional||a.open>a.limits.max_open_orders||bq[i]!=a.buy_qty||sq[i]!=a.sell_qty||br[i]!=a.buy_reserved||sr[i]!=a.sell_reserved||tr[i]!=a.turnover_reserved||br[i]>a.limits.max_buy_open_notional||sr[i]>a.limits.max_sell_open_notional)return false;
+            if(a.position+static_cast<std::int64_t>(bq[i])>static_cast<std::int64_t>(a.limits.max_long_qty)||static_cast<std::int64_t>(sq[i])-a.position>static_cast<std::int64_t>(a.limits.max_short_qty))return false;
+            if(a.bought_notional>a.limits.max_execution_notional||a.sold_notional>a.limits.max_execution_notional-a.bought_notional||tr[i]>a.limits.max_execution_notional-a.bought_notional-a.sold_notional)return false;}return true;}
 };
 }
