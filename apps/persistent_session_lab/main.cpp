@@ -18,6 +18,11 @@
 #include <cerrno>
 #include <csignal>
 #include <cstdlib>
+#ifdef APEX_SOUP
+#include "soup.hpp"
+#include <chrono>
+#include <deque>
+#endif
 #include <iostream>
 #include <optional>
 #include <string>
@@ -55,8 +60,17 @@ public:
     void replicate(U seq,N owner,const V& request,const V& reply){V b{'P'};put(b,seq,8);put(b,owner,4);b.insert(b.end(),request.begin(),request.end());V expected{'Q'};put(expected,seq,8);expected.insert(expected.end(),reply.begin(),reply.end());check(exchange(b)==expected,"replica exact output mismatch");}
 };
 #endif
-struct Session {U next=1;int fd=-1;V last_request,last_reply;};
-struct Client {int fd;N owner=0;V in,out;std::size_t sent=0;explicit Client(int f):fd(f){in.reserve(max_frame+2);}};
+struct Session {U next=1;int fd=-1;V last_request,last_reply;
+#ifdef APEX_SOUP
+    std::deque<V> history;
+#endif
+};
+struct Client {int fd;N owner=0;V in,out;std::size_t sent=0;
+#ifdef APEX_SOUP
+    bool soup=false,closing=false;
+    std::chrono::steady_clock::time_point last_rx=std::chrono::steady_clock::now(),last_tx=last_rx;
+#endif
+    explicit Client(int f):fd(f){in.reserve(max_frame+2);}};
 class Server {
 #ifdef APEX_FENCED
     ProcessFence fence_;
@@ -117,15 +131,46 @@ class Server {
         auto owner=be(b,9,4);if(!owner||owner>accounts)return false;
         V request(b.begin()+13,b.end());auto& sess=sessions_[owner-1];
         if(request[0]!='C'||be(request,1,8)!=sess.next||sess.next==std::numeric_limits<U>::max()||(request[9]&~7u)||(request[9]&3u)==3)return false;
-        if(c.out.size()-c.sent+max_frame+2>max_out)return false;
+        if(c.out.size()-c.sent+max_frame+3>max_out)return false;
         V reply=journal_.execute(static_cast<N>(owner),request,[this](N a,const V& r){return apply(a,r);},[](U){});
         replica_crash("APEX_TEST_CRASH_STANDBY_BEFORE_REPLY",journal_.count());
         V out{'Q'};put(out,journal_.count(),8);out.insert(out.end(),reply.begin(),reply.end());return enqueue(c,frame(out));
     }
 #endif
+#ifdef APEX_SOUP
+    bool soup_reject(Client& c,char reason){c.closing=true;return enqueue(c,frame(V{'J',static_cast<std::uint8_t>(reason)}));}
+    bool soup_login(Client& c,const V& b){
+        namespace soup=persistent_lab::soup;
+        c.soup=true;char reason='A';auto login=soup::parse_login(b,reason);if(!login)return soup_reject(c,reason);
+        auto& s=sessions_[login->owner-1];if(s.fd!=-1)return soup_reject(c,'A');
+        U next=login->next?login->next:(s.next>1?s.next-1:1);
+        U first=s.next-s.history.size();if(next<first||next>s.next)return soup_reject(c,'S');
+        // Entire replay must fit the bounded output buffer before taking ownership.
+        std::size_t bytes=33;for(U i=next;i<s.next;++i)bytes+=s.history.at(i-first).size()+1;
+        if(bytes>max_out)return soup_reject(c,'S');
+        c.owner=login->owner;s.fd=c.fd;
+        if(!enqueue(c,frame(soup::accepted(next))))return false;
+        for(U i=next;i<s.next;++i)if(!enqueue(c,frame(soup::data(s.history.at(i-first)))))return false;
+        return true;
+    }
+#endif
     bool handle(Client& c,const V& b){
 #ifdef APEX_REPLICA
         if(role_==Role::Standby)return standby_handle(c,b);
+#endif
+#ifdef APEX_SOUP
+        if(c.closing)return true;
+        if(!c.owner&&b[0]=='L'&&b.size()==47&&!c.soup)return soup_login(c,b);
+        if(c.soup){
+            if(!c.owner)return false;
+            if(b[0]=='O'&&b.size()==1){c.closing=true;return true;}
+            if(b[0]=='R'&&b.size()==1)return true;
+            if(b[0]!='U'||b.size()<2||b.size()>48)return false;
+            auto& s=sessions_[c.owner-1];if(s.next==std::numeric_limits<U>::max())return false;
+            // Soup U is unsequenced. Assign the next internal command sequence exactly once on receipt.
+            V request{'C'};put(request,s.next,8);request.push_back(0);request.insert(request.end(),b.begin()+1,b.end());
+            return process_command(c,request);
+        }
 #endif
         if(b[0]=='L'){
             if(c.owner||b.size()!=13)return false;
@@ -138,12 +183,15 @@ class Server {
         if(!c.owner)return error(c,3);
         if(b[0]=='H'&&b.size()==1)return enqueue(c,frame(V{'H'}));
         if(b[0]!='C'||b.size()<11||b.size()>57)return error(c,4);
+        return process_command(c,b);
+    }
+    bool process_command(Client& c,const V& b){
         auto& s=sessions_[c.owner-1];const U seq=be(b,1,8);
         if(s.next>1&&seq==s.next-1){if(b!=s.last_request)return error(c,5,s.next);return enqueue(c,s.last_reply);}
         if(seq!=s.next||s.next==std::numeric_limits<U>::max())return error(c,6,s.next);
         const auto flags=b[9];if((flags&~7u)||(flags&3u)==3)return error(c,4,s.next);
         // Reserve output capacity before applying; if slow consumer, disconnect without consuming sequence.
-        if(c.out.size()-c.sent+max_frame+2>max_out)return false;
+        if(c.out.size()-c.sent+max_frame+3>max_out)return false;
         #if defined(APEX_SEQUENCED) || defined(APEX_COMMITTED)
         V reply=journal_.execute(c.owner,b,[this](N owner,const V& request){return apply(owner,request);},[this](U seq){if(crash_input_at_&&seq==crash_input_at_)::kill(::getpid(),SIGKILL);});
 #else
@@ -165,19 +213,32 @@ class Server {
 #ifdef APEX_SNAPSHOT
         if(snapshot_every_&&journal_.count()%snapshot_every_==0)checkpoint();
 #endif
+#ifdef APEX_SOUP
+        if(c.soup)return enqueue(c,frame(persistent_lab::soup::data(reply)));
+#endif
         return enqueue(c,reply);
     }
     V apply(N owner,const V& b){
         auto& s=sessions_.at(owner-1);
         s.last_reply=persistent_lab::business_reply(gateway_,owner,b,s.next);
         s.last_request=b;++s.next;
+#ifdef APEX_SOUP
+        s.history.push_back(s.last_reply);if(s.history.size()>64)s.history.pop_front();
+#endif
         return s.last_reply;
     }
     bool readable(Client& c){std::uint8_t buf[4096];const auto n=::recv(c.fd,buf,sizeof buf,0);if(n==0)return false;if(n<0)return errno==EAGAIN||errno==EWOULDBLOCK||errno==EINTR;
+#ifdef APEX_SOUP
+        c.last_rx=std::chrono::steady_clock::now();
+#endif
         c.in.insert(c.in.end(),buf,buf+n);std::size_t off=0;while(c.in.size()-off>=2){const auto len=be(c.in,off,2);if(!len||len>max_frame)return false;if(c.in.size()-off<len+2)break;V b(c.in.begin()+static_cast<std::ptrdiff_t>(off+2),c.in.begin()+static_cast<std::ptrdiff_t>(off+2+len));if(!handle(c,b))return false;off+=len+2;}
         c.in.erase(c.in.begin(),c.in.begin()+static_cast<std::ptrdiff_t>(off));return c.in.size()<=max_frame+2;
     }
-    bool writable(Client& c){if(c.sent==c.out.size())return true;auto n=::send(c.fd,c.out.data()+c.sent,c.out.size()-c.sent,MSG_NOSIGNAL);if(n<0)return errno==EAGAIN||errno==EWOULDBLOCK||errno==EINTR;if(!n)return false;c.sent+=static_cast<std::size_t>(n);if(c.sent==c.out.size()){c.out.clear();c.sent=0;}return true;}
+    bool writable(Client& c){if(c.sent==c.out.size())return true;auto n=::send(c.fd,c.out.data()+c.sent,c.out.size()-c.sent,MSG_NOSIGNAL);if(n<0)return errno==EAGAIN||errno==EWOULDBLOCK||errno==EINTR;if(!n)return false;
+#ifdef APEX_SOUP
+        c.last_tx=std::chrono::steady_clock::now();
+#endif
+        c.sent+=static_cast<std::size_t>(n);if(c.sent==c.out.size()){c.out.clear();c.sent=0;}return true;}
     void close_client(std::size_t i){auto& c=clients_[i];
 #ifdef APEX_REPLICA
         if(replica_client_==c.fd)replica_client_=-1;
@@ -223,7 +284,12 @@ public:
 #endif
 #endif
             std::vector<pollfd> fds{{listener_,POLLIN,0}};for(auto& c:clients_)fds.push_back({c.fd,static_cast<short>(POLLIN|(c.sent<c.out.size()?POLLOUT:0)),0});const int n=::poll(fds.data(),fds.size(),100);if(n<0){if(errno==EINTR)continue;throw std::runtime_error("poll");}
-            for(std::size_t i=clients_.size();i>0;--i){auto ev=fds[i].revents;auto& c=clients_[i-1];if((ev&(POLLERR|POLLNVAL))||((ev&(POLLIN|POLLHUP))&&!readable(c))||((ev&POLLOUT)&&!writable(c)))close_client(i-1);}
+            for(std::size_t i=clients_.size();i>0;--i){auto ev=fds[i].revents;auto& c=clients_[i-1];if((ev&(POLLERR|POLLNVAL))||((ev&(POLLIN|POLLHUP))&&!readable(c))||((ev&POLLOUT)&&!writable(c))){close_client(i-1);continue;}
+#ifdef APEX_SOUP
+                if(c.soup){auto now=std::chrono::steady_clock::now();if((c.closing&&c.out.empty())||now-c.last_rx>std::chrono::seconds(15)){close_client(i-1);continue;}
+                    if(c.owner&&!c.closing&&c.out.empty()&&now-c.last_tx>=std::chrono::seconds(1)&&!enqueue(c,frame(V{'H'}))){close_client(i-1);continue;}}
+#endif
+            }
             if(fds[0].revents&POLLIN){for(unsigned j=0;j<max_clients;++j){int fd=::accept4(listener_,nullptr,nullptr,SOCK_NONBLOCK|SOCK_CLOEXEC);if(fd<0){if(errno==EINTR)continue;break;}if(clients_.size()==max_clients)::close(fd);else {int one=1;::setsockopt(fd,IPPROTO_TCP,TCP_NODELAY,&one,sizeof one);clients_.emplace_back(fd);}}}
         }if(!gateway_.check())throw std::logic_error("final invariants");
 #ifdef APEX_SNAPSHOT
