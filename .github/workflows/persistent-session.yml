@@ -1,0 +1,29 @@
+name: Persistent session recovery evidence
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'apps/persistent_session_lab/**'
+      - 'apps/ouch_gateway_lab/**'
+      - 'scripts/run_persistent_session.sh'
+      - '.github/workflows/persistent-session.yml'
+      - 'src/core/**'
+      - 'src/orderbook/**'
+      - 'include/apex/**'
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify persistent sessions and sanitizer tests
+        run: bash scripts/run_persistent_session.sh "$RUNNER_TEMP/apex-persistent-evidence"
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: apex-persistent-evidence-${{ github.sha }}
+          path: ${{ runner.temp }}/apex-persistent-evidence
+          if-no-files-found: error
