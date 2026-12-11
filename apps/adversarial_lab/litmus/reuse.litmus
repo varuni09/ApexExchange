@@ -1,0 +1,14 @@
+C SPSC_reuse
+{
+atomic_int tail=0;
+atomic_int slot=1;
+}
+P0(atomic_int *tail,atomic_int *slot) {
+ int v=atomic_load_explicit(slot,memory_order_relaxed);
+ atomic_store_explicit(tail,1,memory_order_release);
+}
+P1(atomic_int *tail,atomic_int *slot) {
+ int t=atomic_load_explicit(tail,memory_order_acquire);
+ if (t==1) { atomic_store_explicit(slot,2,memory_order_relaxed); }
+}
+exists (0:v=2 /\ 1:t=1)

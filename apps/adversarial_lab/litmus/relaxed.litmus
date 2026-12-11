@@ -1,0 +1,14 @@
+C SPSC_relaxed
+{
+atomic_int head=0;
+atomic_int slot=0;
+}
+P0(atomic_int *head,atomic_int *slot) {
+ atomic_store_explicit(slot,1,memory_order_relaxed);
+ atomic_store_explicit(head,1,memory_order_relaxed);
+}
+P1(atomic_int *head,atomic_int *slot) {
+ int h=atomic_load_explicit(head,memory_order_relaxed);
+ int v=atomic_load_explicit(slot,memory_order_relaxed);
+}
+exists (1:h=1 /\ 1:v=0)

@@ -2,6 +2,7 @@
 #include "../ouch_gateway_lab/gateway.hpp"
 #include "journal.hpp"
 #include "business_reply.hpp"
+#include "frame_decode.hpp"
 #ifdef APEX_COMMITTED
 #include "committed_journal.hpp"
 #elif defined(APEX_SEQUENCED)
@@ -40,7 +41,7 @@ using SessionBook=apex::OrderBook;
 namespace {
 volatile std::sig_atomic_t stop=0;
 void on_signal(int){stop=1;}
-constexpr std::size_t max_frame=8192,max_out=65536,max_clients=32,accounts=8;
+constexpr std::size_t max_frame=persistent_lab::max_tcp_frame,max_out=65536,max_clients=32,accounts=8;
 void put(V& v,U n,unsigned bytes){for(unsigned i=bytes;i>0;--i)v.push_back(static_cast<std::uint8_t>(n>>((i-1)*8)));}
 V frame(const V& body){if(body.empty()||body.size()>max_frame)throw std::logic_error("frame size");V v;v.reserve(body.size()+2);put(v,body.size(),2);v.insert(v.end(),body.begin(),body.end());return v;}
 #ifdef APEX_REPLICA
@@ -273,8 +274,8 @@ class Server {
 #ifdef APEX_SOUP
         c.last_rx=std::chrono::steady_clock::now();
 #endif
-        c.in.insert(c.in.end(),buf,buf+n);std::size_t off=0;while(c.in.size()-off>=2){const auto len=be(c.in,off,2);if(!len||len>max_frame)return false;if(c.in.size()-off<len+2)break;V b(c.in.begin()+static_cast<std::ptrdiff_t>(off+2),c.in.begin()+static_cast<std::ptrdiff_t>(off+2+len));if(!handle(c,b))return false;off+=len+2;}
-        c.in.erase(c.in.begin(),c.in.begin()+static_cast<std::ptrdiff_t>(off));return c.in.size()<=max_frame+2;
+        c.in.insert(c.in.end(),buf,buf+n);
+        return persistent_lab::consume_frames(c.in,[&](const V& body){return handle(c,body);});
     }
     bool writable(Client& c){if(c.sent==c.out.size())return true;auto n=::send(c.fd,c.out.data()+c.sent,c.out.size()-c.sent,MSG_NOSIGNAL);if(n<0)return errno==EAGAIN||errno==EWOULDBLOCK||errno==EINTR;if(!n)return false;
 #ifdef APEX_SOUP
