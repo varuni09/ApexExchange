@@ -1,0 +1,7 @@
+directed codec, FIFO, IOC, duplicate, risk, owner isolation, capacity and disable tests passed
+directed U/X fixtures, cumulative fills, priority, reject atomicity and capacity credit passed
+directed FOK, post-only, self-trade prevention, both sides and replacement atomicity passed
+directed position, directional notional, gross turnover, actual execution price and kill switch tests passed
+seed=42 commands=10000 accepted_or_cancelled=1785 other_outcomes=8215 trades=591 replace_attempts=2047 partial_cancel_attempts=1135 fok_attempts=1377 post_attempts=1302 stp_attempts=3797 policy_rejections=418 exposure_rejections=292 replay=identical
+seed=123 commands=10000 accepted_or_cancelled=1914 other_outcomes=8086 trades=580 replace_attempts=1996 partial_cancel_attempts=1204 fok_attempts=1272 post_attempts=1395 stp_attempts=3936 policy_rejections=392 exposure_rejections=230 replay=identical
+seed=2027 commands=10000 accepted_or_cancelled=1852 other_outcomes=8148 trades=633 replace_attempts=1956 partial_cancel_attempts=1228 fok_attempts=1308 post_attempts=1348 stp_attempts=3749 policy_rejections=417 exposure_rejections=273 replay=identical

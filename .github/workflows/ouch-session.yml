@@ -1,0 +1,29 @@
+name: OUCH TCP session evidence
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'apps/ouch_session_lab/**'
+      - 'apps/ouch_gateway_lab/**'
+      - 'scripts/run_ouch_session.sh'
+      - '.github/workflows/ouch-session.yml'
+      - 'src/core/**'
+      - 'src/orderbook/**'
+      - 'include/apex/**'
+permissions:
+  contents: read
+jobs:
+  sessions:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: TCP session and sanitizer verification
+        run: bash scripts/run_ouch_session.sh "$RUNNER_TEMP/apex-session-evidence"
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: apex-session-evidence-${{ github.sha }}
+          path: ${{ runner.temp }}/apex-session-evidence
+          if-no-files-found: error
