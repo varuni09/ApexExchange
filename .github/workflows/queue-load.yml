@@ -1,0 +1,20 @@
+name: Bounded queue load evidence
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run bounded queue experiment
+        run: bash scripts/run_queue_load.sh "$RUNNER_TEMP/apex-queue-evidence"
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: apex-queue-evidence-${{ github.sha }}
+          path: ${{ runner.temp }}/apex-queue-evidence
+          if-no-files-found: error

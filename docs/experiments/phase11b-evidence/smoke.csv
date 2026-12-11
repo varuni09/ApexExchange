@@ -1,0 +1,2 @@
+mode,pattern,seed,offered_per_sec,operations,elapsed_ns,completed_per_sec,trades,stall_ns,service_p50_ns,service_p95_ns,service_p99_ns,service_p999_ns,service_p9999_ns,service_max_ns,waiting_p50_ns,waiting_p95_ns,waiting_p99_ns,waiting_p999_ns,waiting_p9999_ns,waiting_max_ns,response_p50_ns,response_p95_ns,response_p99_ns,response_p999_ns,response_p9999_ns,response_max_ns
+final,steady,42,1000000,5000,4999158,1.00017e+06,3232,2000000,70,140,190,331,111358,111358,3276,1784283,1957793,1996141,2000139,2000139,3651,1784343,1957843,1996241,2000500,2000500
