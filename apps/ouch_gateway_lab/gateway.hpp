@@ -33,7 +33,10 @@ inline bool decode(Bytes b,Request& out){
     }else return false;
     out=r;return true;
 }
-enum class Code {Accepted,Cancelled,Malformed,UnknownAccount,Duplicate,UnknownOrder,Disabled,Quantity,Price,Notional,Outstanding,Capacity,NoChange};
+enum class Code {Accepted,Cancelled,Malformed,UnknownAccount,Duplicate,UnknownOrder,Disabled,Quantity,Price,Notional,Outstanding,Capacity,NoChange,WouldCross,InsufficientLiquidity,SelfTrade,InvalidPolicy};
+// Local gateway controls, NOT OUCH wire fields. Default preserves Phase 13B behaviour.
+enum class ExecutionMode { Normal, FillOrKill, PostOnly };
+struct Policy {ExecutionMode mode=ExecutionMode::Normal;bool prevent_self_trade=false;};
 struct Result {Code code;U id{};N filled{},resting{},cancelled{};bool operator==(const Result&)const=default;};
 struct Limits {N max_qty=100;U min_price=1,max_price_ticks=max_price,max_order_notional=10000000,max_open_notional=20000000;N max_open_orders=32;};
 struct Account {Limits limits{};N high{},open{};U reserved{};bool disabled{};bool operator==(const Account&)const=delete;};
@@ -59,18 +62,37 @@ template<class Book=apex::OrderBook> class Gateway {
         if(active_.size()-count_credit>=cap_)return Code::Capacity;
         return Code::Accepted;
     }
-    Result submit_checked(N owner,U id,bool buy,N qty,U px,bool ioc,N prior_fills=0){
+    // The book snapshot is best-price/FIFO ordered. Only one writer can mutate it.
+    // Reject the whole aggressor if it would reach its own resting order.
+    // No maker cancellation, no partial execution, and no book mutation during preflight.
+    Code preflight(N owner,bool buy,N qty,U px,Policy policy) const {
+        if(policy.mode==ExecutionMode::Normal&&!policy.prevent_self_trade)return Code::Accepted;
+        N remaining=qty;
+        for(const auto& o:book_.snapshot()){
+            if((o.side==Side::Buy)==buy)continue;
+            if(buy?static_cast<U>(o.price)>px:static_cast<U>(o.price)<px)break;
+            if(policy.mode==ExecutionMode::PostOnly)return Code::WouldCross;
+            if(policy.prevent_self_trade&&(o.id>>32)==owner)return Code::SelfTrade;
+            remaining-=std::min(remaining,o.quantity);
+            if(!remaining)break;
+        }
+        if(policy.mode==ExecutionMode::FillOrKill&&remaining)return Code::InsufficientLiquidity;
+        return Code::Accepted;
+    }
+    Result submit_checked(N owner,U id,bool buy,N qty,U px,bool ioc,N prior_fills=0,Policy policy={}){
         auto& a=accounts_[owner-1];
         if(!active_.emplace(id,Resting{owner,px,qty,buy,prior_fills}).second)throw std::logic_error("duplicate internal id");
         ++a.open;a.reserved+=px*qty;
         const auto s=book_.submit(Order{id,buy?Side::Buy:Side::Sell,OrderType::Limit,static_cast<std::int64_t>(px),qty},trades_);
         if(s.status!=SubmitStatus::Accepted||U{s.filled}+s.resting!=qty||s.cancelled)throw std::logic_error("unexpected engine outcome");
-        U sum=0;for(const auto& t:trades_){if((t.buy_order_id==id)==(t.sell_order_id==id))throw std::logic_error("unexpected trade");release(t.buy_order_id,t.quantity,true);release(t.sell_order_id,t.quantity,true);sum+=t.quantity;}
+        if(policy.mode==ExecutionMode::FillOrKill&&(s.filled!=qty||s.resting))throw std::logic_error("FOK preflight mismatch");
+        if(policy.mode==ExecutionMode::PostOnly&&(s.filled||!trades_.empty()))throw std::logic_error("post-only preflight mismatch");
+        U sum=0;for(const auto& t:trades_){if(policy.prevent_self_trade&&(t.buy_order_id>>32)==(t.sell_order_id>>32))throw std::logic_error("self-trade preflight mismatch");if((t.buy_order_id==id)==(t.sell_order_id==id))throw std::logic_error("unexpected trade");release(t.buy_order_id,t.quantity,true);release(t.sell_order_id,t.quantity,true);sum+=t.quantity;}
         if(sum!=s.filled)throw std::logic_error("fill count mismatch");
         if(ioc&&s.resting){if(!book_.cancel(id))throw std::logic_error("IOC cancel mismatch");release(id,s.resting);return {Code::Accepted,id,s.filled,0,s.resting};}
         return {Code::Accepted,id,s.filled,s.resting,0};
     }
-    Result execute(N owner,const Request& r){
+    Result execute(N owner,const Request& r,Policy policy){
         auto& a=accounts_[owner-1];const U id=id_for(owner,r.ref);
         if(r.type=='X'){
             const auto it=active_.find(id);if(it==active_.end())return {Code::UnknownOrder};
@@ -91,17 +113,21 @@ template<class Book=apex::OrderBook> class Gateway {
             const N qty=r.qty-old.chain_filled;
             const auto code=admit(a,qty,r.px,old.px*old.qty,1);
             if(code!=Code::Accepted)return {code}; // old order and priority remain intact
+            const auto check=preflight(owner,old.buy,qty,r.px,policy);
+            if(check!=Code::Accepted)return {check};
             if(!book_.cancel(id))throw std::logic_error("replace cancel mismatch");
             release(id,old.qty);
-            return submit_checked(owner,id_for(owner,next_ref),old.buy,qty,r.px,r.ioc,old.chain_filled);
+            return submit_checked(owner,id_for(owner,next_ref),old.buy,qty,r.px,r.ioc,old.chain_filled,policy);
         }
         const auto code=admit(a,r.qty,r.px);
         if(code!=Code::Accepted)return {code};
-        return submit_checked(owner,id,r.buy,r.qty,r.px,r.ioc);
+        const auto check=preflight(owner,r.buy,r.qty,r.px,policy);
+        if(check!=Code::Accepted)return {check};
+        return submit_checked(owner,id,r.buy,r.qty,r.px,r.ioc,0,policy);
     }
 public:
     Gateway(Book& book,std::vector<Limits> limits,std::size_t cap):book_(book),cap_(cap){if(!cap||limits.empty()||limits.size()>10000)throw std::invalid_argument("capacity/accounts");for(auto l:limits){if(!l.max_qty||l.min_price>l.max_price_ticks||l.max_price_ticks>max_price||!l.max_open_orders)throw std::invalid_argument("limits");accounts_.push_back(Account{l});}trades_.reserve(cap);if(!book_.snapshot().empty())throw std::invalid_argument("requires empty book");}
-    Result handle(N owner,Bytes b){if(poisoned_)throw std::logic_error("gateway poisoned");trades_.clear();if(!owner||owner>accounts_.size())return {Code::UnknownAccount};Request r;if(!decode(b,r))return {Code::Malformed};try{return execute(owner,r);}catch(...){poisoned_=true;throw;}}
+    Result handle(N owner,Bytes b,Policy policy={}){if(poisoned_)throw std::logic_error("gateway poisoned");trades_.clear();if(!owner||owner>accounts_.size())return {Code::UnknownAccount};Request r;if(!decode(b,r))return {Code::Malformed};if((policy.mode!=ExecutionMode::Normal&&policy.mode!=ExecutionMode::FillOrKill&&policy.mode!=ExecutionMode::PostOnly)||(r.type=='X'&&(policy.mode!=ExecutionMode::Normal||policy.prevent_self_trade))||(r.ioc&&policy.mode!=ExecutionMode::Normal))return {Code::InvalidPolicy};try{return execute(owner,r,policy);}catch(...){poisoned_=true;throw;}}
     void disable(N owner,bool disabled){if(poisoned_)throw std::logic_error("gateway poisoned");if(!owner)throw std::out_of_range("account");accounts_.at(owner-1).disabled=disabled;}
     const Account& account(N owner)const{if(!owner)throw std::out_of_range("account");return accounts_.at(owner-1);}
     const std::vector<Trade>& trades()const{return trades_;}

@@ -62,18 +62,66 @@ void replacements(){
     need(!small.reduce_quantity(U{1}<<32|2,6)&&small.snapshot()==snap,"native reduce cannot increase");
     std::cout<<"directed U/X fixtures, cumulative fills, priority, reject atomicity and capacity credit passed\n";
 }
+void execution_policies(){
+    const Policy fok{ExecutionMode::FillOrKill,false},post{ExecutionMode::PostOnly,false},stp{ExecutionMode::Normal,true},fok_stp{ExecutionMode::FillOrKill,true};
+    OrderBook b(64);Limits l;l.max_qty=100;l.max_open_orders=16;l.max_open_notional=1000000;l.max_order_notional=100000;
+    Gateway g(b,{l,l,l},64);
+    auto h=[&](N owner,const V& v,Policy policy=Policy{}){auto z=g.handle(owner,v,policy);need(g.check(),"policy ledger");return z;};
+    auto reject=[&](N owner,const V& v,Policy policy,Code expected){auto before=b.snapshot();auto a=g.account(owner).reserved;auto n=g.account(owner).open;auto z=h(owner,v,policy);need(z.code==expected&&b.snapshot()==before&&g.trades().empty()&&g.account(owner).reserved==a&&g.account(owner).open==n,"policy rejection mutated state");};
+    need(h(2,enter(1,false,3,990)).resting==3,"maker one");
+    need(h(1,enter(1,false,4,1000)).resting==4,"own maker");
+    need(h(3,enter(1,false,5,1000)).resting==5,"maker three");
+    reject(1,enter(2,true,1,990),post,Code::WouldCross);
+    reject(1,enter(3,true,4,990),fok,Code::InsufficientLiquidity);
+    reject(1,enter(4,true,4,1000),stp,Code::SelfTrade); // external fill would precede own: reject all
+    reject(1,enter(5,true,12,1000),fok_stp,Code::SelfTrade);
+    need(h(1,enter(6,true,3,1000),fok_stp).filled==3&&g.trades().size()==1&&g.trades()[0].sell_order_id==(U{2}<<32|1),"own beyond fill not blocked");
+    reject(1,enter(7,true,1,1000,true),stp,Code::SelfTrade);
+    need(h(2,enter(2,true,9,1000),fok_stp).filled==9&&g.trades().size()==2&&g.trades()[0].sell_order_id==(U{1}<<32|1),"exact FOK FIFO");
+    reject(2,enter(3,true,1,1000),fok,Code::InsufficientLiquidity);
+    need(h(1,enter(8,true,6,990),post).resting==6&&g.trades().empty(),"post rests");
+    need(h(2,enter(4,true,2,990),post).resting==2,"post FIFO setup");
+    reject(1,enter(9,false,1,990),post,Code::WouldCross);
+    reject(1,enter(10,false,7,990),stp,Code::SelfTrade);
+    need(h(3,enter(2,false,7,990),fok_stp).filled==7&&g.trades().size()==2&&g.trades()[0].buy_order_id==(U{1}<<32|8),"sell FOK FIFO");
+    need(h(1,enter(11,true,2,970),post).resting==2,"replace setup");
+    need(h(3,enter(3,false,3,1000)).resting==3,"replace maker");
+    reject(1,replace(11,12,2,1000),post,Code::WouldCross);
+    reject(1,replace(11,13,4,1000),fok,Code::InsufficientLiquidity);
+    need(h(1,replace(11,14,2,1000),fok).filled==2,"FOK replace");
+    need(h(1,enter(15,true,1,970)).resting==1,"own bid");
+    need(h(1,enter(16,false,1,1010)).resting==1,"own ask");
+    reject(1,replace(15,17,2,1010),stp,Code::SelfTrade); // would fill external then own
+    reject(1,enter(18,true,1,970,true),fok,Code::InvalidPolicy);
+    reject(1,cancel(15),post,Code::InvalidPolicy);
+    need(h(1,cancel(15)).code==Code::Cancelled,"normal cancel after rejected replacement");
+    std::cout<<"directed FOK, post-only, self-trade prevention, both sides and replacement atomicity passed\n";
+}
 void randomized(U seed,N n){
     OrderBook a(4096);FreeListTouchedOrderBook b(4096);Limits l;l.max_qty=20;l.min_price=900;l.max_price_ticks=1100;l.max_order_notional=20000;l.max_open_notional=100000;l.max_open_orders=32;
-    Gateway g(a,std::vector<Limits>(8,l),4096);Gateway replay(b,std::vector<Limits>(8,l),4096);std::mt19937_64 rng(seed);std::array<N,8> seq{};U accepted=0,rejected=0,trades=0,replace_count=0,partial_count=0;
+    Gateway g(a,std::vector<Limits>(8,l),4096);Gateway replay(b,std::vector<Limits>(8,l),4096);std::mt19937_64 rng(seed);std::array<N,8> seq{};U accepted=0,rejected=0,trades=0,replace_count=0,partial_count=0,fok_count=0,post_count=0,stp_count=0,policy_rejections=0;
     for(N i=0;i<n;++i){N owner=static_cast<N>(rng()%8)+1;auto& ref=seq[owner-1];auto kind=rng()%100;V v;
         if(kind<40&&ref){N target=1+static_cast<N>(rng()%ref);std::vector<N> live;for(const auto& o:a.snapshot())if((o.id>>32)==owner)live.push_back(static_cast<N>(o.id));if(!live.empty()&&rng()%4!=0)target=live[rng()%live.size()];
             if(kind<20){const N intended=kind<8?0:1+static_cast<N>(rng()%30);v=cancel(target,intended);if(intended)++partial_count;}
             else{++ref;v=replace(target,ref,1+static_cast<N>(rng()%30),850+rng()%301,rng()%3==0);++replace_count;}
         }else if(kind<50&&ref)v=enter(ref,true,1,1000);else{++ref;const bool buy=rng()%2;const N qty=1+static_cast<N>(rng()%30);const U px=850+rng()%301;const bool ioc=rng()%3==0;v=enter(ref,buy,qty,px,ioc);}
         if(kind>=95)v.resize(rng()%v.size());
-        auto x=g.handle(owner,v),y=replay.handle(owner,v);need(x==y&&g.trades()==replay.trades(),"determinism");trades+=g.trades().size();if(x.code==Code::Accepted||x.code==Code::Cancelled)++accepted;else ++rejected;
+        Policy policy{};Request request;
+        if(decode(v,request)&&request.type!='X'){
+            const auto choice=rng()%4;
+            if(!request.ioc&&choice==1){policy.mode=ExecutionMode::FillOrKill;++fok_count;}
+            if(!request.ioc&&choice==2){policy.mode=ExecutionMode::PostOnly;++post_count;}
+            policy.prevent_self_trade=rng()%2==0;if(policy.prevent_self_trade)++stp_count;
+        }
+        const auto before=a.snapshot();const auto reserved=g.account(owner).reserved;const auto open=g.account(owner).open;
+        auto x=g.handle(owner,v,policy),y=replay.handle(owner,v,policy);
+        if(x.code==Code::WouldCross||x.code==Code::InsufficientLiquidity||x.code==Code::SelfTrade){++policy_rejections;need(a.snapshot()==before&&g.trades().empty()&&g.account(owner).reserved==reserved&&g.account(owner).open==open,"random policy rejection mutation");}
+        if(x.code==Code::Accepted&&policy.mode==ExecutionMode::FillOrKill)need(x.resting==0&&x.cancelled==0&&x.filled>0&&(request.type!='O'||x.filled==request.qty),"random FOK");
+        if(x.code==Code::Accepted&&policy.mode==ExecutionMode::PostOnly)need(g.trades().empty()&&x.filled==0&&x.resting>0,"random post-only");
+        if(policy.prevent_self_trade)for(const auto& t:g.trades())need((t.buy_order_id>>32)!=(t.sell_order_id>>32),"random self-trade");
+        need(x==y&&g.trades()==replay.trades(),"determinism");trades+=g.trades().size();if(x.code==Code::Accepted||x.code==Code::Cancelled)++accepted;else ++rejected;
         if(i%128==0||i+1==n){need(g.check()&&replay.check()&&a.snapshot()==b.snapshot(),"random ledger or replay");for(N j=1;j<=8;++j)need(g.account(j).high==replay.account(j).high&&g.account(j).reserved==replay.account(j).reserved&&g.account(j).open==replay.account(j).open,"account replay");}
     }
-    std::cout<<"seed="<<seed<<" commands="<<n<<" accepted_or_cancelled="<<accepted<<" other_outcomes="<<rejected<<" trades="<<trades<<" replace_attempts="<<replace_count<<" partial_cancel_attempts="<<partial_count<<" replay=identical\n";
+    std::cout<<"seed="<<seed<<" commands="<<n<<" accepted_or_cancelled="<<accepted<<" other_outcomes="<<rejected<<" trades="<<trades<<" replace_attempts="<<replace_count<<" partial_cancel_attempts="<<partial_count<<" fok_attempts="<<fok_count<<" post_attempts="<<post_count<<" stp_attempts="<<stp_count<<" policy_rejections="<<policy_rejections<<" replay=identical\n";
 }
-int main(int argc,char** argv){try{directed();replacements();N n=100000;if(argc==2)n=static_cast<N>(std::stoul(argv[1]));need(n>0&&n<=1000000,"operations range");for(U seed:{42ULL,123ULL,2027ULL})randomized(seed,n);return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}
+int main(int argc,char** argv){try{directed();replacements();execution_policies();N n=100000;if(argc==2)n=static_cast<N>(std::stoul(argv[1]));need(n>0&&n<=1000000,"operations range");for(U seed:{42ULL,123ULL,2027ULL})randomized(seed,n);return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}
