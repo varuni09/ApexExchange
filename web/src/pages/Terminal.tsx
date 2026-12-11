@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { EngineGate, Callout, Stat } from '../components/ui';
+import { FillBurst, type Burst } from '../components/FillBurst';
 import { DepthChart, Ladder, TradeTape } from '../components/BookViews';
 import { GUIDE, type StepResult } from '../data/guide';
 import { useEngineState, useSession } from '../engine-context';
@@ -45,6 +46,9 @@ function TerminalBody() {
   const [msg, setMsg] = useState<{ text: string; err: boolean }>({ text: '', err: false });
   const [done, setDone] = useState<Done[]>([]);
   const lastSeq = useRef(0);
+  const [live, setLive] = useState(false);
+  const [burst, setBurst] = useState<Burst | null>(null);
+  const rng = useRef(mulberry32(11));
 
   const refresh = useCallback((resp?: unknown) => {
     if (!session) return;
@@ -69,6 +73,7 @@ function TerminalBody() {
     }
     const r = session.submit(side, type, p, q);
     setMsg({ text: describe(r), err: isFailure(r) });
+    if (!isFailure(r) && 'trades' in r && r.trades.length) setBurst({ key: Date.now(), side, trades: r.trades });
     refresh(r);
   }, [session, qty, price, side, type, refresh]);
 
@@ -83,13 +88,40 @@ function TerminalBody() {
     return () => window.removeEventListener('keydown', onKey);
   }, [send]);
 
+  useEffect(() => {
+    if (!burst) return;
+    const id = setTimeout(() => setBurst(null), 3200);
+    return () => clearTimeout(id);
+  }, [burst]);
+
+  // Random orders around the current mid. The C++ engine does all matching.
+  useEffect(() => {
+    if (!live || !session) return;
+    const id = setInterval(() => {
+      const r = rng.current;
+      const s = session.snapshot();
+      if (s.order_count > 400) { setLive(false); setMsg({ text: 'Live market paused: the book is full enough. Reset to start over.', err: false }); return; }
+      const mid = s.best_bid != null && s.best_ask != null ? Math.round((s.best_bid + s.best_ask) / 200) * 100 : s.best_bid ?? s.best_ask ?? 1_000_000;
+      const sd = r() < 0.5 ? 0 : 1;
+      const market = r() < 0.15;
+      const off = Math.floor(r() * 8) - 1;
+      session.submit(sd, market ? 1 : 0, market ? 0 : Math.max(100, sd === 0 ? mid - off * 100 : mid + off * 100), 1 + Math.floor(r() * 60));
+      refresh();
+    }, 450);
+    return () => clearInterval(id);
+  }, [live, session, refresh]);
+
+  const nudge = (cents: number) => setPrice((p) => priceInputText(Math.max(100, (parseTicks(p) ?? 1_000_000) + cents * 100)));
+
   const reset = () => {
+    setLive(false); setBurst(null);
     if (!session) return;
     session.reset(); lastSeq.current = 0; setTrades([]); setDone([]); refresh({ ok: true }); setMsg({ text: 'Session reset.', err: false });
   };
 
   const runStep = () => {
     if (!session || done.length >= GUIDE.length) return;
+    setLive(false);
     if (done.length === 0) { session.reset(); lastSeq.current = 0; setTrades([]); }
     const step = GUIDE[done.length]!;
     const results = step.run(session);
@@ -111,15 +143,19 @@ function TerminalBody() {
           <div className="mb-2 flex gap-2"><button className={btn(side === 0, 'buy')} onClick={() => setSide(0)}>Buy</button><button className={btn(side === 1, 'sell')} onClick={() => setSide(1)}>Sell</button></div>
           <div className="mb-3 flex gap-2"><button className={btn(type === 0, 'plain')} onClick={() => setType(0)}>Limit</button><button className={btn(type === 1, 'plain')} onClick={() => setType(1)}>Market</button></div>
           <div className="mb-3 grid grid-cols-2 gap-2">
-            <label className="text-[12px] text-dim">Price ($)<input className="input mt-1" inputMode="decimal" value={price} disabled={type === 1} onChange={(e) => setPrice(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send()} /></label>
+            <label className="text-[12px] text-dim">Price ($)<input className="input mt-1" inputMode="decimal" value={price} disabled={type === 1} onChange={(e) => setPrice(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') send(); if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); nudge(e.key === 'ArrowUp' ? 1 : -1); } }} /></label>
             <label className="text-[12px] text-dim">Quantity<input className="input mt-1" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send()} /></label>
+          </div>
+          <div className="mb-3 grid grid-cols-4 gap-1.5">
+            {['10', '50', '100', '500'].map((n) => <button key={n} className={`btn num !px-0 !py-1 ${qty === n ? '!border-accent !text-accent' : ''}`} aria-pressed={qty === n} onClick={() => setQty(n)}>{n}</button>)}
           </div>
           <button className="btn-primary w-full" onClick={send}>Send order</button>
           <div role="status" className={`mt-2 min-h-[2.6em] text-[12px] leading-snug ${msg.err ? 'text-sell' : 'text-dim'}`}>{msg.text}</div>
-          <p className="mt-1 text-[11px] text-dim">Keys: <kbd>b</kbd> buy, <kbd>s</kbd> sell, <kbd>l</kbd> limit, <kbd>m</kbd> market, <kbd>Enter</kbd> send. Click a price in the book to use it.</p>
+          <p className="mt-1 text-[11px] text-dim">Keys: <kbd>b</kbd> buy, <kbd>s</kbd> sell, <kbd>l</kbd> limit, <kbd>m</kbd> market, <kbd>Enter</kbd> send, arrow keys in the price box step one cent. Click a price in the book to use it.</p>
         </section>
         <section className="panel">
           <h2 className="h2">Session</h2>
+          <button className={`btn mb-2 w-full ${live ? '!border-buy !text-buy' : ''}`} aria-pressed={live} onClick={() => setLive((v) => !v)}>{live ? 'Pause live market' : 'Start live market'}</button>
           <div className="flex gap-2">
             <button className="btn flex-1" onClick={() => { if (!session) return; const r = session.seedMarket(Math.floor(Math.random() * 1e9), 500); setMsg({ text: isFailure(r) ? r.error : `Added 500 synthetic operations (random seed), run by the engine. Resting: ${r.resting}`, err: isFailure(r) }); refresh(r); }}>Add synthetic flow</button>
             <button className="btn flex-1" onClick={reset}>Reset</button>
@@ -192,6 +228,7 @@ function TerminalBody() {
           <pre className="num max-h-56 overflow-auto whitespace-pre-wrap break-all text-[11px] leading-relaxed text-dim">{raw === null ? '(nothing sent yet)' : JSON.stringify(raw, null, 1)}</pre>
         </section>
       </div>
+      <FillBurst burst={burst} />
     </div>
   );
 }

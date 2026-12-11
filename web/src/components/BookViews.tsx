@@ -5,7 +5,7 @@ import { fmtTicks } from '../lib/ticks';
 
 function Row({ l, side, max, onPick }: { l: Level; side: 'ask' | 'bid'; max: number; onPick?: (p: number) => void }) {
   const pct = Math.max(3, Math.round((100 * l.qty) / max));
-  const col = side === 'ask' ? '255,93,85' : '47,209,127';
+  const col = side === 'ask' ? '255,107,125' : '56,211,160';
   // key includes qty: when a level changes the row remounts and the flash animation plays again.
   return (
     <tr key={`${l.price}:${l.qty}`} onClick={() => onPick?.(l.price)} className={`${onPick ? 'cursor-pointer' : ''} ${side === 'ask' ? 'animate-flashSell' : 'animate-flashBuy'}`}
@@ -42,15 +42,15 @@ export function DepthChart({ snap, height = 150 }: { snap: Snapshot; height?: nu
   return (
     <svg viewBox={`0 0 ${W} ${height + 18}`} className="w-full" role="img" aria-label="Cumulative market depth: bids in green, asks in red">
       <defs>
-        <linearGradient id={`${gid}b`} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#2fd17f" stopOpacity=".55" /><stop offset="1" stopColor="#2fd17f" stopOpacity=".04" /></linearGradient>
-        <linearGradient id={`${gid}a`} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#ff5d55" stopOpacity=".55" /><stop offset="1" stopColor="#ff5d55" stopOpacity=".04" /></linearGradient>
+        <linearGradient id={`${gid}b`} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#38d3a0" stopOpacity=".55" /><stop offset="1" stopColor="#38d3a0" stopOpacity=".04" /></linearGradient>
+        <linearGradient id={`${gid}a`} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#ff6b7d" stopOpacity=".55" /><stop offset="1" stopColor="#ff6b7d" stopOpacity=".04" /></linearGradient>
       </defs>
-      {[0.25, 0.5, 0.75].map((f) => <line key={f} x1="0" x2={W} y1={height * f} y2={height * f} stroke="#1f2833" strokeDasharray="3 4" />)}
-      {g.bidPath && <path d={g.bidPath} fill={`url(#${gid}b)`} stroke="#2fd17f" strokeWidth="1.5" style={{ transition: 'd .35s ease' }} />}
-      {g.askPath && <path d={g.askPath} fill={`url(#${gid}a)`} stroke="#ff5d55" strokeWidth="1.5" style={{ transition: 'd .35s ease' }} />}
-      <text x="2" y={height + 13} fill="#8896a8" fontSize="10" className="num">{fmtTicks(g.minPrice)}</text>
-      <text x={W - 2} y={height + 13} fill="#8896a8" fontSize="10" textAnchor="end" className="num">{fmtTicks(g.maxPrice)}</text>
-      <text x={W / 2} y="11" fill="#8896a8" fontSize="10" textAnchor="middle">cumulative qty (max {g.maxCum.toLocaleString('en-US')})</text>
+      {[0.25, 0.5, 0.75].map((f) => <line key={f} x1="0" x2={W} y1={height * f} y2={height * f} stroke="#26314a" strokeDasharray="3 4" />)}
+      {g.bidPath && <path d={g.bidPath} fill={`url(#${gid}b)`} stroke="#38d3a0" strokeWidth="1.5" style={{ transition: 'd .35s ease' }} />}
+      {g.askPath && <path d={g.askPath} fill={`url(#${gid}a)`} stroke="#ff6b7d" strokeWidth="1.5" style={{ transition: 'd .35s ease' }} />}
+      <text x="2" y={height + 13} fill="#93a0ba" fontSize="10" className="num">{fmtTicks(g.minPrice)}</text>
+      <text x={W - 2} y={height + 13} fill="#93a0ba" fontSize="10" textAnchor="end" className="num">{fmtTicks(g.maxPrice)}</text>
+      <text x={W / 2} y="11" fill="#93a0ba" fontSize="10" textAnchor="middle">cumulative qty (max {g.maxCum.toLocaleString('en-US')})</text>
     </svg>
   );
 }

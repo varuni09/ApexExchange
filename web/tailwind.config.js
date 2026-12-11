@@ -3,8 +3,8 @@ export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
-      colors: { bg: '#07090d', panel: '#0e131a', line: '#1f2833', dim: '#8896a8', ink: '#dfe6f0', buy: '#2fd17f', sell: '#ff5d55', accent: '#6ab0ff', violet: '#9b8cff', warn: '#e0b04a' },
-      fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui', 'Segoe UI', 'sans-serif'], mono: ['ui-monospace', 'SF Mono', 'Menlo', 'Consolas', 'monospace'] },
+      colors: { bg: '#0a0f1d', panel: '#111828', line: '#26314a', dim: '#93a0ba', ink: '#eef1f8', buy: '#38d3a0', sell: '#ff6b7d', accent: '#e2c383', violet: '#8ea2ff', warn: '#f0a95b' },
+      fontFamily: { sans: ['"Instrument Sans"', 'system-ui', 'sans-serif'], display: ['"Newsreader"', 'Georgia', 'serif'], mono: ['"JetBrains Mono"', 'ui-monospace', 'Menlo', 'monospace'] },
       keyframes: {
         flashBuy: { '0%': { backgroundColor: 'rgba(47,209,127,.35)' }, '100%': { backgroundColor: 'transparent' } },
         flashSell: { '0%': { backgroundColor: 'rgba(255,93,85,.35)' }, '100%': { backgroundColor: 'transparent' } },

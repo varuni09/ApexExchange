@@ -2,6 +2,15 @@ import { Link } from 'react-router-dom';
 import { HeroBook } from '../components/HeroBook';
 import { Callout, CountUp, Reveal } from '../components/ui';
 
+const FACTS = ['268.7 million ITCH messages replayed with 0 parse errors', '500,000 randomized operations matched against a reference engine', '10 of 10 kill -9 rounds kept every acknowledged order', '4,000 journal damage patterns tested'];
+
+const SKILLS = [
+  ['Low-latency C++20', 'Order book, SPSC queue and allocation experiments with baselines.', '/performance'],
+  ['Networking', 'Epoll TCP server, binary framing and a UDP feed with gap recovery.', '/architecture'],
+  ['Durability', 'CRC journal, snapshots, recovery and failure tests.', '/reliability'],
+  ['Verification', 'Differential and fuzz tests, plus native versus WebAssembly checks.', '/verify'],
+] as const;
+
 const FEATURES = [
   { to: '/terminal', title: 'Trade against the engine', body: 'Send limit and market orders, watch the book, depth and tape update, and step through a guided demonstration that checks the engine against price-time priority.' },
   { to: '/verify', title: 'Verify native vs WebAssembly', body: 'Re-run seeded scenarios of up to 500,000 operations in your own browser and compare every trade count and a hash of the whole result with the native build.' },
@@ -15,17 +24,44 @@ export default function Landing() {
     <div className="mx-auto max-w-7xl px-4">
       <section className="grid items-center gap-10 pb-10 pt-12 lg:grid-cols-[1fr_1.05fr] lg:pt-20">
         <div className="animate-floatIn">
-          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-line bg-panel/70 px-3 py-1 text-xs text-dim"><span className="h-1.5 w-1.5 rounded-full bg-buy" />C++20 · price-time priority · compiled to WebAssembly</div>
-          <h1 className="text-4xl font-semibold leading-[1.05] tracking-tight sm:text-5xl lg:text-6xl">A matching engine you can <span className="gradient-text">trade against, break and verify</span></h1>
+          <h1 className="text-5xl font-medium leading-[1.04] sm:text-6xl lg:text-[4.5rem]">
+            {['A matching engine', 'you can trade against,', 'break and verify'].map((t, i) => (
+              <span key={t} className="line" style={{ animationDelay: `${i * 140}ms` }}>{t} </span>
+            ))}
+          </h1>
           <p className="mt-5 max-w-xl text-[16px] leading-relaxed text-dim">ApexExchange is a from-scratch C++ limit order book with a reference engine, ITCH replay, a crash-tested journal and a UDP feed. The order book on this page is that same C++ code, running in your browser. Nothing here is matched in JavaScript.</p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link to="/terminal" className="btn-primary !px-5 !py-2.5 text-sm">Open the terminal</Link>
+            <Link to="/terminal" className="btn-primary sheen !px-5 !py-2.5 text-sm">Open the terminal</Link>
             <Link to="/verify" className="btn !px-5 !py-2.5 text-sm">Verify it yourself</Link>
             <a className="btn !px-5 !py-2.5 text-sm" href="https://github.com/varuni09/ApexExchange" target="_blank" rel="noreferrer">Read the code</a>
           </div>
         </div>
         <div className="animate-floatIn" style={{ animationDelay: '120ms' }}><HeroBook /></div>
       </section>
+
+      <div className="ticker mb-10 border-y border-line/70 py-3 text-[13px] text-dim">
+        <div>
+          {[0, 1].map((copy) => (
+            <ul key={copy} className="flex" aria-hidden={copy === 1}>
+              {FACTS.map((t) => <li key={t} className="flex items-center gap-8 whitespace-nowrap pr-8"><span>{t}</span><span className="h-1 w-1 rounded-full bg-accent" /></li>)}
+            </ul>
+          ))}
+        </div>
+      </div>
+
+      <Reveal>
+        <section className="mb-12">
+          <h2 className="mb-5 text-3xl font-medium">What I built, and where to check it</h2>
+          <div className="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-4">
+            {SKILLS.map(([name, text, to]) => (
+              <Link key={name} to={to} className="group border-t border-line py-4 transition-colors hover:border-accent">
+                <h3 className="text-xl transition-colors group-hover:text-accent">{name}</h3>
+                <p className="mt-2 text-[13px] leading-relaxed text-dim">{text}</p>
+              </Link>
+            ))}
+          </div>
+        </section>
+      </Reveal>
 
       <Reveal>
         <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Verification at a glance">

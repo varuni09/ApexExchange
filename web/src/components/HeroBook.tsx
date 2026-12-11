@@ -17,6 +17,21 @@ export function HeroBook() {
   const rng = useRef(mulberry32(2026));
   const mid = useRef(1_000_000);
   const sent = useRef(0);
+  const [report, setReport] = useState('Send a market order and watch it sweep the book.');
+
+  const fire = (side: 0 | 1, qty: number) => {
+    if (!session) return;
+    const res = session.submit(side, 1, 0, qty);
+    if (isFailure(res)) { setReport('The engine rejected that order.'); return; }
+    const filled = res.trades.reduce((n, t) => n + t.qty, 0);
+    const levels = new Set(res.trades.map((t) => t.price)).size;
+    const avg = filled ? res.trades.reduce((n, t) => n + t.price * t.qty, 0) / filled : 0;
+    setReport(filled
+      ? `${side === 0 ? 'Bought' : 'Sold'} ${filled} across ${levels} price level${levels === 1 ? '' : 's'}, average ${fmtTicks(Math.round(avg))}.`
+      : 'Nothing to trade against.');
+    setTrades((t) => [...res.trades.slice().reverse(), ...t].slice(0, 30));
+    setSnap(session.snapshot());
+  };
 
   useEffect(() => {
     if (!session) return;
@@ -73,6 +88,12 @@ export function HeroBook() {
             <Stat label="Resting" value={String(snap.order_count)} />
             <Stat label="Trades" value={String(snap.trade_count)} />
             <Stat label="Invariants" value={snap.invariants_ok ? 'OK' : 'VIOLATED'} tone={snap.invariants_ok ? 'ok' : 'bad'} />
+          </div>
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <button className="btn !border-buy/40 !text-buy" onClick={() => fire(0, 100)}>Buy 100</button>
+            <button className="btn !border-sell/40 !text-sell" onClick={() => fire(1, 100)}>Sell 100</button>
+            <button className="btn" onClick={() => fire(0, 500)}>Sweep 500</button>
+            <p className="w-full text-xs text-dim" role="status">{report}</p>
           </div>
           <div className="grid gap-4 md:grid-cols-2">
             <div><Ladder snap={snap} depth={6} /></div>

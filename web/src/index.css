@@ -4,18 +4,35 @@
 
 @layer base {
   html { @apply bg-bg text-ink antialiased; scroll-behavior: smooth; }
-  body { @apply font-sans text-sm; background-image: radial-gradient(1200px 500px at 15% -10%, rgba(106,176,255,.10), transparent 60%), radial-gradient(900px 500px at 100% 0%, rgba(155,140,255,.08), transparent 55%); background-attachment: fixed; }
+  body { @apply font-sans text-sm; background-image: linear-gradient(180deg, #121b33 0, transparent 640px); background-repeat: no-repeat; }
+  h1, h2, h3 { @apply font-display; }
   .num { @apply font-mono tabular-nums; }
   :focus-visible { outline: 2px solid theme('colors.accent'); outline-offset: 2px; }
   ::selection { background: rgba(106,176,255,.35); }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 }
 @layer components {
-  .panel { @apply rounded-xl border border-line bg-panel/80 p-4 backdrop-blur; box-shadow: 0 1px 0 rgba(255,255,255,.03) inset, 0 12px 40px -24px rgba(0,0,0,.8); }
-  .h2 { @apply mb-3 text-[11px] font-semibold uppercase tracking-[.14em] text-dim; }
-  .btn { @apply rounded-lg border border-line bg-[#161d27] px-3.5 py-2 text-[13px] font-medium text-ink transition hover:border-accent hover:bg-[#1a2330] disabled:cursor-not-allowed disabled:opacity-40; }
-  .btn-primary { @apply rounded-lg bg-accent px-4 py-2 text-[13px] font-semibold text-[#06101c] transition hover:brightness-110 disabled:opacity-40; }
-  .input { @apply w-full rounded-lg border border-line bg-bg px-3 py-2 font-mono text-sm text-ink transition focus:border-accent disabled:opacity-40; }
-  .chip { @apply rounded-full border border-line bg-bg/60 px-3 py-1 text-xs text-dim; }
-  .gradient-text { background: linear-gradient(100deg, #9ccaff 0%, #b9a9ff 55%, #7ce6b4 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .panel { @apply rounded-2xl border border-line/80 p-5; background: linear-gradient(180deg, #131b2e, #0f1626); box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 24px 48px -32px rgba(0,0,0,.9); }
+  .h2 { @apply mb-3 font-display text-[15px] font-semibold text-ink; }
+  .btn { @apply rounded-xl border border-line bg-white/[.03] px-3.5 py-2 text-[13px] font-medium text-ink transition hover:border-accent/70 hover:bg-white/[.07] active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-40; }
+  .btn-primary { @apply rounded-xl px-4 py-2 text-[13px] font-semibold text-[#1a1303] transition hover:brightness-110 active:scale-[.97] disabled:opacity-40; background: linear-gradient(180deg, #f1d9a4, #d6b36c); box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 8px 24px -10px rgba(226,195,131,.6); }
+  .input { @apply w-full rounded-xl border border-line bg-bg px-3 py-2 font-mono text-sm text-ink transition focus:border-accent disabled:opacity-40; }
+  .chip { @apply rounded-lg bg-white/[.04] px-3 py-1.5 text-xs text-dim; }
 }
+
+.burst, .fill-row { animation: rise .35s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+
+h1, h2 { letter-spacing: -.015em; font-optical-sizing: auto; }
+.line { display: block; animation: unveil .9s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes unveil { from { opacity: 0; transform: translateY(.45em); clip-path: inset(0 0 100% 0); } to { clip-path: inset(-10% 0 -20% 0); } }
+.ticker { overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
+.ticker > div { display: flex; width: max-content; animation: slide 38s linear infinite; }
+.ticker:hover > div { animation-play-state: paused; }
+@keyframes slide { to { transform: translateX(-50%); } }
+.progress { position: absolute; inset: auto 0 -1px 0; height: 2px; background: #e2c383; transform-origin: left; animation: grow linear; animation-timeline: scroll(); }
+@keyframes grow { from { transform: scaleX(0); } }
+@supports not (animation-timeline: scroll()) { .progress { display: none; } }
+.sheen { position: relative; overflow: hidden; }
+.sheen::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, rgba(255,255,255,.65) 50%, transparent 65%); transform: translateX(-100%); animation: sheen 4.5s 1.2s ease-in-out infinite; }
+@keyframes sheen { 25%, 100% { transform: translateX(100%); } }
