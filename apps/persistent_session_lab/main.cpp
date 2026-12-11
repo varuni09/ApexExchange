@@ -1,6 +1,8 @@
 #include "../ouch_gateway_lab/gateway.hpp"
 #include "journal.hpp"
-#ifdef APEX_SEQUENCED
+#ifdef APEX_COMMITTED
+#include "committed_journal.hpp"
+#elif defined(APEX_SEQUENCED)
 #include "sequenced_journal.hpp"
 #endif
 #include <arpa/inet.h>
@@ -27,7 +29,10 @@ struct Session {U next=1;int fd=-1;V last_request,last_reply;};
 struct Client {int fd;N owner=0;V in,out;std::size_t sent=0;explicit Client(int f):fd(f){in.reserve(max_frame+2);}};
 class Server {
     OrderBook book_{256}; Gateway<> gateway_{book_,std::vector<Limits>(accounts),256};
-    #ifdef APEX_SEQUENCED
+    #ifdef APEX_COMMITTED
+    persistent_lab::CommittedJournal journal_;
+    U crash_input_at_=0;
+#elif defined(APEX_SEQUENCED)
     persistent_lab::SequencedJournal journal_;
     U crash_input_at_=0;
 #else
@@ -55,7 +60,7 @@ class Server {
         const auto flags=b[9];if((flags&~7u)||(flags&3u)==3)return error(c,4,s.next);
         // Reserve output capacity before applying; if slow consumer, disconnect without consuming sequence.
         if(c.out.size()-c.sent+max_frame+2>max_out)return false;
-        #ifdef APEX_SEQUENCED
+        #if defined(APEX_SEQUENCED) || defined(APEX_COMMITTED)
         V reply=journal_.execute(c.owner,b,[this](N owner,const V& request){return apply(owner,request);},[this](U seq){if(crash_input_at_&&seq==crash_input_at_)::kill(::getpid(),SIGKILL);});
 #else
         V reply=apply(c.owner,b);
@@ -83,7 +88,7 @@ class Server {
     void close_client(std::size_t i){auto& c=clients_[i];if(c.owner)sessions_[c.owner-1].fd=-1;::close(c.fd);clients_.erase(clients_.begin()+static_cast<std::ptrdiff_t>(i));}
 public:
     Server(const std::string& path,U crash_at):journal_(path),crash_at_(crash_at){
-        #ifdef APEX_SEQUENCED
+        #if defined(APEX_SEQUENCED) || defined(APEX_COMMITTED)
         if(const char* value=std::getenv("APEX_TEST_CRASH_AFTER_INPUT"))crash_input_at_=std::stoull(value);
 #endif
         journal_.recover([this](N owner,const V& b){return apply(owner,b);});

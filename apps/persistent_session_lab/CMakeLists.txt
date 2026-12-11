@@ -22,3 +22,13 @@ if(APEX_OUCH_SANITIZE)
  target_compile_options(apex_sequenced_session PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie)
  target_link_options(apex_sequenced_session PRIVATE -fsanitize=address,undefined -no-pie)
 endif()
+
+# Committed sequence sidecar; distinct APX3 format.
+add_executable(apex_committed_session main.cpp ${ROOT}/src/core/order.cpp ${ROOT}/src/orderbook/order_book.cpp)
+target_include_directories(apex_committed_session PRIVATE ${ROOT}/include)
+target_compile_definitions(apex_committed_session PRIVATE APEX_COMMITTED=1)
+target_compile_options(apex_committed_session PRIVATE -Wall -Wextra -Wpedantic -Werror)
+if(APEX_OUCH_SANITIZE)
+ target_compile_options(apex_committed_session PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie)
+ target_link_options(apex_committed_session PRIVATE -fsanitize=address,undefined -no-pie)
+endif()
